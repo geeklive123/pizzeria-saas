@@ -45,10 +45,10 @@ function setup(saved = new Map(), initialResponses = [], preparation = false, op
     const firstCall = new Promise((resolve) => { notifyFirstCall = resolve; });
     let nextKey = 0;
     let cleared = 0;
-    let poll;
+    let poll, bankPoll;
     const session = new Map(), navigations = [];
     const context = {
-        setTimeout: (fn, delay) => options.fakePolling && delay === 5000 ? (poll = fn, { unref() {} }) : setTimeout(fn, delay), clearTimeout,
+        setTimeout: (fn, delay) => options.fakePolling && delay === 5000 ? (poll = fn, { unref() {} }) : options.fakePolling && delay === 15000 ? (bankPoll = fn, { unref() {} }) : setTimeout(fn, delay), clearTimeout,
         window: { addEventListener: (name, fn) => { windowEvents[name] = fn; }, location: { assign: (url) => navigations.push(url) } },
         sessionStorage: { getItem: (name) => session.get(name) ?? null, setItem: (name, value) => session.set(name, value) },
         PREPARATION_KEY: 'masa-y-mana-delivery-preparation-v1',
@@ -61,7 +61,7 @@ function setup(saved = new Map(), initialResponses = [], preparation = false, op
         fetch: async (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); notifyFirstCall(); const response = responses.shift(); if (response instanceof Error) throw response; return response; },
     };
     runInNewContext(`${checkout}\ninitCheckout();`, context);
-    return { restoredFields, restoredMode, restoredDelivery, restoredAmount, restoredDetail, restoredShipping, restoredTotal, form, submit, error, confirmation, qr, qrStatus, qrImage, qrCheck, close, reopen, success, grid, order, amount, mode, download, remaining, poll: () => poll(), saved, responses, calls, firstCall, context, windowEvents, session, navigations, cleared: () => cleared };
+    return { restoredFields, restoredMode, restoredDelivery, restoredAmount, restoredDetail, restoredShipping, restoredTotal, form, submit, error, confirmation, qr, qrStatus, qrImage, qrCheck, close, reopen, success, grid, order, amount, mode, download, remaining, poll: () => poll(), bankPoll: () => bankPoll(), saved, responses, calls, firstCall, context, windowEvents, session, navigations, cleared: () => cleared };
 }
 
 test('paid POS order closes the QR and redirects without exposing its key in the URL', async () => {
@@ -570,4 +570,18 @@ test('rate-limited status stops polling and respects Retry-After', async () => {
     assert.match(ui.qrStatus.textContent, /Demasiadas consultas/);
     await ui.qrCheck.click();
     assert.equal(ui.calls.length, 1);
+});
+
+
+test('active bank check confirms payment without a second emission', async () => {
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'previous-key', qrRequested: true, qrExpires: '2099-01-01T00:00:00Z' })]]);
+    const ui = setup(saved, [ok({ status: 'pending', qr_image: 'data:image/png;base64,AAAA', amount: '50.00', subtotal: '40.00', delivery_amount: '10.00', fulfillment: 'delivery', expires_at: '2099-01-01T00:00:00Z', items: [] })], true, { fakePolling: true, confirmationUrl: '/confirmation' });
+    ui.qrCheck.dataset.verifyUrl = '/qr/verify';
+    await new Promise((resolve) => setImmediate(resolve));
+    // The endpoint can be discovered after initialization in this fixture.
+    ui.responses.push(ok({ status: 'pending' })); await ui.poll();
+    ui.responses.push(ok({ status: 'paid' }), ok({ status: 'paid', code: 'WEB-000001', order_number: '#000042', amount: '50.00', fulfillment: 'delivery' }));
+    await ui.bankPoll();
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/qr/status', '/qr/status', '/qr/verify', '/qr/status']);
+    assert.deepEqual(ui.navigations, ['/confirmation']);
 });

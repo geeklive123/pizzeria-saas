@@ -383,11 +383,11 @@ const initCheckout = () => {
         const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
-            if (response.status === 429) {
+            if (response.status === 429 || (response.status === 503 && response.headers.get('Retry-After'))) {
                 const header = response.headers.get('Retry-After');
                 const seconds = Number(header);
                 const delay = header && Number.isFinite(seconds) ? seconds * 1000 : Math.max(0, Date.parse(header) - Date.now()) || 60000;
-                const error = new Error('Demasiadas consultas. Espera antes de volver a intentarlo.');
+                const error = new Error(response.status === 429 ? 'Demasiadas consultas. Espera antes de volver a intentarlo.' : 'No se pudo consultar al banco.');
                 error.retryAfter = Math.max(delay, 1000);
                 throw error;
             }
@@ -403,9 +403,14 @@ const initCheckout = () => {
     const qrInstructions = document.querySelector('[data-online-qr-instructions]');
     let qrExpiryTimer = null;
     let qrPollTimer = null;
+    let bankPollTimer = null;
+    let bankChecking = false;
+    let bankBackoff = 15000;
+    let localBackoff = 5000;
+    let bankEligible = false;
     let qrChecking = false;
     let qrDeadline = 0;
-    const stopPolling = () => { if (qrPollTimer !== null) clearTimeout(qrPollTimer); qrPollTimer = null; };
+    const stopPolling = () => { if (qrPollTimer !== null) clearTimeout(qrPollTimer); qrPollTimer = null; if (bankPollTimer !== null) clearTimeout(bankPollTimer); bankPollTimer = null; };
     const closeQr = () => { if (qrPanel) qrPanel.hidden = true; if (qrReopen) { qrReopen.hidden = false; qrReopen.focus?.(); } };
     const openQr = () => { if (qrPanel) qrPanel.hidden = false; if (qrReopen) qrReopen.hidden = true; document.querySelector('[data-online-qr-close]')?.focus?.(); };
     document.querySelector('[data-online-qr-close]')?.addEventListener('click', closeQr);
@@ -444,6 +449,26 @@ const initCheckout = () => {
         schedule();
         return true;
     };
+    const scheduleBankCheck = (delay = 15000) => {
+        if (!qrCheck?.dataset.verifyUrl || bankPollTimer !== null || bankChecking) return;
+        bankPollTimer = setTimeout(async () => {
+            bankPollTimer = null;
+            const attempt = readPreparation();
+            if (!attempt?.key || attempt.paid || !bankEligible || Date.now() >= qrDeadline || bankChecking) return;
+            bankChecking = true;
+            try {
+                await preparationRequest(qrCheck.dataset.verifyUrl, { idempotency_key: attempt.key });
+                bankBackoff = 15000;
+                if (readPreparation()?.key === attempt.key) await checkQr();
+            } catch (error) {
+                bankBackoff = Math.max(error.retryAfter || 0, Math.min(bankBackoff * 2, 120000));
+            } finally {
+                bankChecking = false;
+            }
+            if (bankEligible && readPreparation()?.key === attempt.key && !readPreparation()?.paid && Date.now() < qrDeadline) scheduleBankCheck(bankBackoff);
+        }, delay);
+        bankPollTimer?.unref?.();
+    };
     const checkQr = async () => {
         const attempt = readPreparation();
         if (!attempt?.key || !qrCheck?.dataset.statusUrl || qrChecking || Date.now() < Number(qrCheck.dataset.retryUntil || 0)) return;
@@ -452,6 +477,7 @@ const initCheckout = () => {
         qrCheck.disabled = true;
         try {
             const result = await preparationRequest(qrCheck.dataset.statusUrl, { idempotency_key: attempt.key });
+            localBackoff = 5000;
             if (readPreparation()?.key !== attempt.key) return;
             if (result.status === 'pending' && result.qr_image && result.expires_at) {
                 const image = document.querySelector('[data-online-qr-image]');
@@ -534,6 +560,7 @@ const initCheckout = () => {
                     if (qrPanel) qrPanel.hidden = true;
                 }
             }
+            bankEligible = result.status === 'pending';
             if (result.status !== 'pending') {
                 if (qrExpiryTimer !== null) clearTimeout(qrExpiryTimer);
                 const image = document.querySelector('[data-online-qr-image]');
@@ -543,7 +570,7 @@ const initCheckout = () => {
             }
             if (status) status.textContent = result.status === 'paid' ? 'Pago confirmado' : result.status === 'pending' ? 'Esperando confirmación bancaria.' : 'El pago requiere revisión. Contacta al restaurante; no vuelvas a pagar.';
             if (result.status !== 'pending') { stopPolling(); if (qrCheck && result.status !== 'paid') qrCheck.hidden = false; }
-            else if (qrCheck) qrCheck.hidden = Date.now() < qrDeadline;
+            else if (qrCheck) { qrCheck.hidden = Date.now() < qrDeadline; scheduleBankCheck(); }
         } catch (error) {
             if (error.retryAfter && qrCheck) {
                 qrCheck.dataset.retryUntil = String(Date.now() + error.retryAfter);
@@ -557,11 +584,16 @@ const initCheckout = () => {
             if (status) status.textContent = error.retryAfter ? error.message : 'No pudimos comprobar el pago. Vuelve a comprobarlo; no pagues otra vez.';
             if (qrCheck) qrCheck.hidden = false;
             stopPolling();
+            localBackoff = Math.max(error.retryAfter || 0, Math.min(localBackoff * 2, 120000));
+            if (readPreparation()?.key === attempt.key && !readPreparation()?.paid && Date.now() < qrDeadline) {
+                qrPollTimer = setTimeout(checkQr, localBackoff); qrPollTimer?.unref?.();
+            }
         } finally {
             qrChecking = false;
             qrCheck.disabled = Date.now() < Number(qrCheck.dataset.retryUntil || 0);
         }
         if (readPreparation()?.key === attempt.key && !readPreparation()?.paid && qrCheck.hidden && Date.now() < qrDeadline) {
+            if (qrPollTimer !== null) clearTimeout(qrPollTimer);
             qrPollTimer = setTimeout(checkQr, 5000); qrPollTimer?.unref?.();
         }
     };
@@ -812,7 +844,7 @@ const initCheckout = () => {
                                 if (amount) amount.textContent = `Bs ${qr.amount}`;
                                 if (qrCheck) qrCheck.hidden = true;
                                 if (status) status.textContent = 'Esperando confirmación bancaria.';
-                                stopPolling(); qrPollTimer = setTimeout(checkQr, 5000); qrPollTimer?.unref?.();
+                                stopPolling(); bankEligible = true; scheduleBankCheck(); qrPollTimer = setTimeout(checkQr, 5000); qrPollTimer?.unref?.();
                             }
                         } else if (status) {
                             openQr(); submit.hidden = true;

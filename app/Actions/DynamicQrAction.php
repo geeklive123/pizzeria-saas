@@ -285,7 +285,7 @@ class DynamicQrAction
         return $this->emitter->emit($intent, fn (DynamicQrIntent $candidate): bool => $this->claims->execute($candidate), requireEnabled: false);
     }
 
-    public function check(DynamicQrIntent $intent, bool $cancel = false): DynamicQrIntent
+    public function check(DynamicQrIntent $intent, bool $cancel = false, int $minimumPollSeconds = 0, bool $skipPaid = false, ?\Closure $beforeBankQuery = null): DynamicQrIntent
     {
         $lock = Cache::lock('baneco:intent:'.$intent->id, 120);
         if (! $lock->get()) {
@@ -304,6 +304,9 @@ class DynamicQrAction
                 if (! $intent->bank_qr_id) {
                     return $intent;
                 }
+            }
+            if ($skipPaid && $intent->status === DynamicQrStatus::Paid) {
+                return $intent;
             }
             $observePaidOnline = $intent->status === DynamicQrStatus::Paid && config('baneco.observations_enabled')
                 && Schema::hasTable('online_qr_operations') && Schema::hasColumn('online_qr_operations', 'dynamic_qr_intent_id')
@@ -325,11 +328,18 @@ class DynamicQrAction
 
                 return $intent->refresh();
             }
-            if (! $intent->bank_qr_id || (! $cancel && $intent->last_checked_at && $intent->last_checked_at->gt(now()->subSeconds(config('baneco.poll_seconds'))))) {
+            if (! $intent->bank_qr_id || (! $cancel && $intent->last_checked_at && $intent->last_checked_at->gt(now()->subSeconds(max((int) config('baneco.poll_seconds'), $minimumPollSeconds))))) {
                 return $intent;
             }
             if ($cancel && ! Cache::add('baneco:cancel:'.$intent->id, true, config('baneco.poll_seconds'))) {
                 return $intent;
+            }
+            if ($beforeBankQuery !== null) {
+                // Checkout admission applies only while this exact QR can still be shown.
+                if ($intent->status !== DynamicQrStatus::Pending || ! $intent->expires_at || $intent->expires_at->isPast()
+                    || ! $beforeBankQuery()) {
+                    return $intent;
+                }
             }
             $intent->update(['last_checked_at' => now()]);
             try {

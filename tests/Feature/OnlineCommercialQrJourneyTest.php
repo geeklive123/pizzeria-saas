@@ -21,8 +21,10 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Unit;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\SimulatedOnlineBank;
@@ -42,7 +44,8 @@ class OnlineCommercialQrJourneyTest extends TestCase
             throw new \RuntimeException('La prueba exige SQLite en memoria.');
         }
         $this->artisan('migrate:fresh', ['--database' => 'sqlite', '--force' => true])->assertExitCode(0);
-        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
+        $customerSession = Str::random(40);
+        $this->withCredentials()->withCookie(config('session.cookie'), $customerSession);
         $company = Company::factory()->create();
         $branch = Branch::factory()->for($company)->create();
         $category = Category::factory()->for($company)->create();
@@ -87,10 +90,49 @@ class OnlineCommercialQrJourneyTest extends TestCase
         $this->assertSame(1, $bank->generations);
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('payments', 0);
-        $bank->paidQr = true;
         $intent = DynamicQrIntent::query()->sole();
-        app(DynamicQrAction::class)->check($intent);
+        $verifyUrl = route('storefront.preparation.qr.verify');
+        $this->withCookie(config('session.cookie'), Str::random(40))->postJson($verifyUrl, ['idempotency_key' => $key])->assertNotFound();
+        $this->withCookie(config('session.cookie'), $customerSession);
+        $this->postJson($verifyUrl, ['idempotency_key' => (string) Str::uuid()])->assertNotFound();
+        $this->postJson($verifyUrl, ['idempotency_key' => $key, 'amount' => '0.01'])->assertUnprocessable();
+        $foreignBranch = Branch::factory()->for($company)->create();
+        config()->set('storefront.default.branch_id', $foreignBranch->id);
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertNotFound();
+        config()->set('storefront.default.branch_id', $branch->id);
+        $lock = Cache::lock('baneco:intent:'.$intent->id, 120);
+        $this->assertTrue($lock->get());
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending');
+        $this->assertCount(0, Http::recorded(fn ($request) => str_contains($request->url(), 'statusQR')));
+        $this->assertSame(0, RateLimiter::attempts('storefront-active-bank-check-global'));
+        $lock->release();
+        $globalLock = Cache::lock('storefront-active-bank-check-global:admission-lock', 30);
+        $this->assertTrue($globalLock->get());
+        try {
+            $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertStatus(503)->assertHeader('Retry-After', '5');
+            $this->assertSame(0, RateLimiter::attempts('storefront-active-bank-check-global'));
+            $this->assertCount(0, Http::recorded(fn ($request) => str_contains($request->url(), 'statusQR')));
+        } finally {
+            $globalLock->release();
+        }
+        RateLimiter::increment('storefront-active-bank-check-global', 60, 120);
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertStatus(429)->assertHeader('Retry-After');
+        $this->assertCount(0, Http::recorded(fn ($request) => str_contains($request->url(), 'statusQR')));
+        RateLimiter::clear('storefront-active-bank-check-global');
+        $bank->statusFail = true;
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertStatus(503)->assertHeader('Retry-After', '30');
+        $bank->statusFail = false;
+        $this->travel(31)->seconds();
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending');
+        $bank->paidQr = true;
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending');
+        $this->assertCount(2, Http::recorded(fn ($request) => str_contains($request->url(), 'statusQR')));
+        $this->assertSame(2, RateLimiter::attempts('storefront-active-bank-check-global'));
+        $this->travel(16)->seconds();
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'paid');
         $this->assertSame('paid', $intent->refresh()->status->value);
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'paid');
+        $this->assertCount(3, Http::recorded(fn ($request) => str_contains($request->url(), 'statusQR')));
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertExactJson([
             'status' => 'paid', 'code' => 'WEB-000001', 'order_number' => '#000001', 'amount' => $total, 'fulfillment' => 'delivery',
             'items' => [['product_name' => $product->name, 'variant_name' => $variant->name, 'quantity' => 2, 'subtotal' => '24.00']],
@@ -107,5 +149,26 @@ class OnlineCommercialQrJourneyTest extends TestCase
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('kitchen_dispatches', 1);
+        $this->assertSame(1, DB::table('inventory_movements')->where('type', 'order_consumption')->count());
+        $this->assertSame(1, DB::table('print_attempts')->where('purpose', 'customer_ticket')->count());
+        $this->assertSame(1, DB::table('print_attempts')->where('purpose', 'kitchen')->count());
+        Cache::flush();
+        // The shared ceiling is enforced before an eligible bank request.
+        DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['last_checked_at' => null]);
+        // A paid operation is intentionally returned without consuming the global bank quota.
+        RateLimiter::increment('storefront-active-bank-check-global', 60, 120);
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'paid');
+        Cache::flush();
+        for ($i = 0; $i < 12; $i++) {
+            $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertOk();
+        }
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertStatus(429)->assertHeader('Retry-After');
+        Cache::flush();
+        // Revocation must block even the already-paid response without contacting the bank.
+        $guardId = DB::table('online_order_requests')->where('idempotency_key', $key)->value('checkout_guard_id');
+        DB::table('online_checkout_guards')->where('id', $guardId)->update(['capability_revoked_at' => now()]);
+        $before = Http::recorded()->count();
+        $this->postJson($verifyUrl, ['idempotency_key' => $key])->assertNotFound();
+        $this->assertSame($before, Http::recorded()->count());
     }
 }

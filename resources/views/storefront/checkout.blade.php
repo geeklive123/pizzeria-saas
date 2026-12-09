@@ -92,7 +92,7 @@
         <a class="button button-primary" data-online-qr-download download="qr-pedido.png" hidden>Descargar QR</a>
         <p data-online-qr-instructions hidden>Abre la aplicación de tu banco y escanea o carga este QR para pagar.</p>
         <p data-online-qr-time></p><p class="summary-note">Cerrar esta ventana no cancela el pago.</p><details><summary>Ver datos del pedido</summary><div data-online-qr-snapshot></div></details><p data-online-qr-status role="status" aria-live="polite"></p>
-        <button type="button" class="text-button" data-online-qr-check data-status-url="{{ route('storefront.preparation.qr.status') }}" hidden>Verificar estado del pago</button>
+        <button type="button" class="text-button" data-online-qr-check data-verify-url="{{ route('storefront.preparation.qr.verify') }}" data-status-url="{{ route('storefront.preparation.qr.status') }}" hidden>Verificar estado del pago</button>
     </div>
 </div>
 @endsection

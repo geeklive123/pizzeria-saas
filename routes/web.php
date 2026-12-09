@@ -71,6 +71,7 @@ Route::prefix('tienda')->name('storefront.')->middleware('storefront.context')->
     Route::post('/checkout/preparacion/orden', [PaymentPreparationController::class, 'order'])->middleware('throttle:10,1,storefront-preparation-order:')->name('preparation.order');
     Route::post('/checkout/preparacion/qr', [PaymentPreparationController::class, 'qr'])->middleware('throttle:10,1,storefront-preparation-qr:')->name('preparation.qr');
     Route::post('/checkout/preparacion/qr/estado', [PaymentPreparationController::class, 'qrStatus'])->middleware('throttle:30,1,storefront-preparation-qr-status:')->name('preparation.qr.status');
+    Route::post('/checkout/preparacion/qr/verificar', [PaymentPreparationController::class, 'verifyQr'])->middleware('throttle:12,1,storefront-preparation-qr-verify:')->name('preparation.qr.verify');
     Route::post('/checkout/preparacion/cancelar', [PaymentPreparationController::class, 'cancel'])->middleware('throttle:10,1,storefront-preparation-cancel:')->name('preparation.cancel');
     Route::post('/checkout/solicitudes', [StorefrontCheckoutController::class, 'store'])->middleware('throttle:10,1,storefront-checkout-store:')->name('checkout.store');
     Route::post('/checkout/solicitudes/recuperar', [StorefrontCheckoutController::class, 'recover'])->middleware('throttle:10,1,storefront-checkout-recover:')->name('checkout.recover');

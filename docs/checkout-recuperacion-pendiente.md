@@ -12,6 +12,12 @@ Una vigencia bancaria cercana a 45 horas retiene reservas y puede impedir la ven
 
 Los limites por ruta son independientes y suman capacidad de solicitud por IP. Mantenerlos, observar tasas y aplicar en el borde una politica agregada compatible con clientes que comparten IP y con las consultas de estado. No usar ese control como sustituto de los limites individuales ni de la capacidad de checkout.
 
+## Verificacion hibrida
+
+Con la pagina abierta, el navegador consulta el estado local cada cinco segundos y solicita la verificacion activa en intervalos de al menos quince segundos. El servidor resuelve la intencion mediante la capacidad y los vinculos del checkout; el cliente no envia importes ni identificadores bancarios. La consulta activa usa `DynamicQrAction::check` y su mismo lock `baneco:intent`, con un minimo de quince segundos entre consultas activas por intencion, respaldado por `last_checked_at`. El endpoint tiene un limite de 12 peticiones por minuto por firma de cliente y un techo compartido de 120 verificaciones elegibles por minuto. El lock global protege la admision y se libera antes de contactar al banco; se adquiere despues del lock de la intencion. El reconciliador no consume ese limite global. El lock global tiene una concesion de 30 segundos y espera hasta 15 segundos. Con cache database, un bloqueo transaccional de fila protege tambien el contador si una pausa excede la concesion. No mezclar procesos de versiones que no usan el mismo mecanismo durante el cambio. El almacenamiento de cache debe compartir locks y contadores atomicos entre todos los servidores, scheduler y workers. Sin esa condicion no se garantiza coordinacion entre procesos o instancias.
+
+La verificacion activa no reemplaza al scheduler ni al worker. Cuando la pagina se cierra, solo el scheduler, la cola y sus procesos operativos pueden conciliar independientemente. Ante errores temporales o HTTP 429, el navegador espera y aumenta el intervalo; el estado confirmado sigue proveniendo de los registros financieros existentes. No se incorporan webhooks nuevos.
+
 ## Scheduler y cola en SiteGround
 
 Identificar en Site Tools la ruta absoluta del proyecto y del PHP CLI compatible, sin consultar ni modificar credenciales. En **Site Tools > Devs > Cron Jobs**, crear el cron autorizado para el plan con la frecuencia admitida y este comando, sustituyendo ambas rutas:
