@@ -23,11 +23,16 @@ class EmitOnlineDynamicQr
 
     public function execute(Company $company, Branch $branch, OnlineOrderRequest $preparation): DynamicQrIntent
     {
-        if (! app()->runningUnitTests() || DB::transactionLevel() !== 0) {
-            throw new DomainException('La emisión online todavía está limitada al banco simulado.');
+        if ((! app()->runningUnitTests() && ! config('storefront.online_real_bank_enabled')) || DB::transactionLevel() !== 0) {
+            throw new DomainException('La emisión bancaria online no está habilitada.');
         }
-        Http::allowStrayRequests([]);
-        Http::preventStrayRequests();
+        if (! app()->runningUnitTests() && ! config('baneco.observations_enabled')) {
+            throw new DomainException('La emisión online requiere observaciones bancarias habilitadas.');
+        }
+        if (app()->runningUnitTests()) {
+            Http::allowStrayRequests([]);
+            Http::preventStrayRequests();
+        }
         $this->orders->execute($company, $branch, $preparation);
         $intent = $this->operations->withPendingOperation($company, $branch, $preparation->fresh(),
             function (OnlineOrderRequest $locked, CashSession $cash, User $actor, object $operation): DynamicQrIntent {

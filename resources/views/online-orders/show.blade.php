@@ -5,6 +5,36 @@
 <div class="mx-auto max-w-3xl rounded-2xl border border-stone-200 bg-white p-6">
     <a class="link" href="{{ route('online-orders.index') }}">Volver a pedidos online</a>
     <h1 class="mt-4 text-2xl font-bold">{{ $order->publicCode() }}</h1>
+    @if($canResolve && $order->checkout_guard_id === null && \Illuminate\Support\Facades\Schema::hasTable('online_legacy_classifications'))
+        <section class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+            <h2 class="font-bold">Revisión de solicitud histórica</h2>
+            <p>La clasificación documenta la revisión y no libera obligaciones ni vincula clientes.</p>
+            @foreach($legacyClassifications as $classification)
+                <p>{{ $classification->created_at }} · {{ $classification->classification }} · Usuario {{ $classification->reviewed_by }}</p>
+                <p>{{ $classification->evidence }}</p>
+            @endforeach
+            <form method="POST" action="{{ route('online-orders.legacy-classification', $order->id) }}" class="space-y-3">
+                @csrf
+                <label>Clasificación <select name="classification" required><option value="investigate">Requiere investigación</option><option value="no_bank_evidence">Sin evidencia bancaria localizada</option><option value="payment_evidence">Evidencia de pago localizada</option></select></label>
+                <label>Evidencia de la revisión <textarea name="evidence" minlength="10" maxlength="2000" required></textarea></label>
+                <button class="btn-secondary">Registrar revisión</button>
+            </form>
+            @if(\Illuminate\Support\Facades\Schema::hasTable('online_unissued_resolutions'))
+                @if($unissuedResolution)
+                    <p>Emisión no realizada documentada por usuario {{ $unissuedResolution->resolved_by }} · {{ $unissuedResolution->resolved_at }}</p>
+                    <p>{{ $unissuedResolution->evidence }}</p>
+                    <p>Fase: {{ $unissuedResolution->technical_evidence['generation_phase'] }} · Motivo técnico: {{ $unissuedResolution->technical_evidence['issue_code'] }}</p>
+                @endif
+                <form method="POST" action="{{ route('online-orders.legacy-unissued-resolution', $order->id) }}" class="mt-4 space-y-3">
+                    @csrf
+                    <p>Solo para una emisión que el sistema demuestre que no llegó a enviarse. No libera inventario ni registra una devolución.</p>
+                    <label>Evidencia de revisión <textarea name="evidence" minlength="10" maxlength="2000" required></textarea></label>
+                    <label><input type="checkbox" name="confirmed" value="1" required> Confirmo la revisión de esta operación</label>
+                    <button class="btn-secondary">Resolver emisión no realizada</button>
+                </form>
+            @endif
+        </section>
+    @endif
     @if(session('online_order_notice'))<p class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">{{ session('online_order_notice') }}</p>@endif
     <p class="mt-2">{{ $order->customer_name }} · {{ $order->customer_phone }}</p>
     <p>{{ $order->fulfillment === 'delivery' ? 'Delivery' : 'Recojo en local' }} · {{ \App\Support\UiFormatter::date($order->created_at, true) }} · {{ ['pending_confirmation' => 'Pendiente', 'confirmed' => 'Confirmado', 'cancelled' => 'Cancelado', 'paid' => 'PAGADO'][$order->status] ?? $order->status }}</p>
@@ -12,7 +42,7 @@
         <p class="mt-3">Dirección: {{ $order->delivery_address }}</p>
         @if($order->delivery_reference)<p>Referencia: {{ $order->delivery_reference }}</p>@endif
         <p>Ubicación: {{ $order->delivery_latitude }}, {{ $order->delivery_longitude }} · {{ $order->delivery_distance_m }} m en línea recta.</p>
-        <p>{{ $order->delivery_coverage === 'free' ? 'Envío gratuito' : 'Costo de envío por cotizar; no se puede convertir al POS.' }}</p>
+        <p>@if($order->delivery_coverage === 'free') Envío gratuito @elseif($order->delivery_coverage === 'paid' && $order->delivery_quote_status === 'quoted') Envío: Bs {{ $order->delivery_amount }} · Ruta: {{ $order->delivery_route_distance_m }} m @else Costo de envío por cotizar; no se puede convertir al POS. @endif</p>
     @endif
     @if($order->resolved_at)<p>Resuelta por {{ $order->resolvedBy?->name ?? 'Usuario no disponible' }} · {{ \App\Support\UiFormatter::date($order->resolved_at, true) }}</p>@endif
     @if($order->items->contains(fn ($item) => $item->was_promotion === null))
@@ -128,7 +158,7 @@
         <a class="btn-secondary" href="{{ $whatsapp }}" target="_blank" rel="noopener noreferrer">Contactar por WhatsApp</a>
         @if($order->status === 'pending_confirmation' && ! $order->items->contains(fn ($item) => $item->was_promotion === null))
             @can('update', $order)
-                @if($order->fulfillment !== 'delivery' || $order->delivery_quote_status === 'not_required')
+                @if($order->fulfillment !== 'delivery' || in_array($order->delivery_quote_status, ['not_required', 'quoted'], true))
                 <form method="POST" action="{{ route('online-orders.transition', $order->id) }}">@csrf<input type="hidden" name="status" value="confirmed"><button class="btn-primary">Confirmar pedido</button></form>
                 @endif
             @endcan

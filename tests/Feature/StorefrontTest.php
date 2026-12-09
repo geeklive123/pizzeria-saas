@@ -308,6 +308,7 @@ class StorefrontTest extends TestCase
 
     public function test_online_request_is_persisted_once_and_recovered_with_historical_prices(): void
     {
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         [$company, $branch, , $product] = $this->storefront('Masa y Mana', null);
         $variant = ProductVariant::factory()->for($product)->create(['name' => 'Familiar', 'price' => '89.50']);
         $this->configureStorefront($company, $branch);
@@ -331,6 +332,7 @@ class StorefrontTest extends TestCase
 
     public function test_resolving_an_uncertain_key_fences_late_submission_or_recovers_the_order(): void
     {
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         [$company, $branch, , $product] = $this->storefront('Masa y Mana', null);
         $variant = ProductVariant::factory()->for($product)->create(['price' => '12.00']);
         $this->configureStorefront($company, $branch);
@@ -345,11 +347,33 @@ class StorefrontTest extends TestCase
         $order = $this->postJson(route('storefront.checkout.store'), $payload)->assertOk();
         $this->postJson(route('storefront.checkout.resolve'), ['idempotency_key' => $payload['idempotency_key']])->assertOk()->assertJsonPath('created', true)->assertJsonPath('code', $order->json('code'));
         $this->assertDatabaseCount('online_order_request_items', 1);
+        unset($this->defaultCookies[config('session.cookie')]);
         $owner = User::factory()->create();
         Membership::factory()->for($company)->for($owner)->owner()->create();
         $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id]);
         $this->get(route('online-orders.index', ['status' => 'cancelled']))->assertOk()->assertDontSee($fence->publicCode());
         $this->get(route('online-orders.show', $fence->id))->assertNotFound();
+    }
+
+    public function test_legacy_pickup_without_checkout_identity_cannot_be_recovered_publicly(): void
+    {
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
+        [$company, $branch, , $product] = $this->storefront('Masa y Mana', null);
+        $variant = ProductVariant::factory()->for($product)->create(['price' => '12.00']);
+        $this->configureStorefront($company, $branch);
+        config()->set('storefront.demo_mode', false);
+        $key = (string) Str::uuid();
+        $this->postJson(route('storefront.checkout.store'), ['idempotency_key' => $key, 'customer_name' => 'Cliente',
+            'customer_phone' => '70000000', 'fulfillment' => 'pickup',
+            'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 1]]])->assertOk();
+        $request = OnlineOrderRequest::query()->where('idempotency_key', $key)->firstOrFail();
+        $request->update(['checkout_guard_id' => null]);
+        $this->postJson(route('storefront.checkout.recover'), ['idempotency_key' => $key])->assertNotFound();
+        $this->postJson(route('storefront.checkout.resolve'), ['idempotency_key' => $key])->assertNotFound();
+        $this->assertNull($request->fresh()->checkout_guard_id);
+        $this->assertSame('pending_confirmation', $request->fresh()->status);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
     }
 
     public function test_online_request_validates_contact_delivery_location_and_available_products(): void
@@ -506,6 +530,7 @@ class StorefrontTest extends TestCase
 
     public function test_online_sale_reserves_consumes_and_reports_the_actual_partial_payments(): void
     {
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         [$company, $branch, , $product] = $this->storefront('Masa y Mana', null);
         $product->update(['type' => ProductType::Beverage]);
         $variant = ProductVariant::factory()->for($product)->create(['price' => '12.00', 'requires_preparation' => false]);
@@ -518,6 +543,7 @@ class StorefrontTest extends TestCase
         $payload = ['idempotency_key' => (string) Str::uuid(), 'customer_name' => 'Cliente', 'customer_phone' => '70000000', 'fulfillment' => 'pickup', 'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 2]]];
         $this->postJson(route('storefront.checkout.store'), $payload)->assertOk();
         $this->postJson(route('storefront.checkout.store'), $payload)->assertOk();
+        unset($this->defaultCookies[config('session.cookie')]);
         $this->assertDatabaseCount('online_order_requests', 1);
         $request = OnlineOrderRequest::query()->firstOrFail();
         $this->assertDatabaseCount('payments', 0);
@@ -583,6 +609,45 @@ class StorefrontTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('order_items', 0);
         $this->assertDatabaseCount('inventory_reservations', 0);
+    }
+
+    public function test_historical_classification_is_scoped_audited_and_does_not_release_obligations(): void
+    {
+        [$company, $branch, , $product] = $this->storefront('Masa y Mana', null);
+        $variant = ProductVariant::factory()->for($product)->create(['price' => '12.00']);
+        $this->configureStorefront($company, $branch);
+        config()->set('storefront.demo_mode', false);
+        $this->postJson(route('storefront.checkout.store'), ['idempotency_key' => (string) Str::uuid(), 'customer_name' => 'Cliente', 'customer_phone' => '70000000', 'fulfillment' => 'pickup', 'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 1]]])->assertOk();
+        $request = OnlineOrderRequest::query()->sole();
+        $request->update(['checkout_guard_id' => null]); // A persisted historical row, not a newly authorized checkout.
+        $owner = User::factory()->create();
+        Membership::factory()->for($company)->for($owner)->owner()->create();
+        $otherBranch = Branch::factory()->for($company)->create();
+        $data = ['classification' => 'investigate', 'evidence' => 'Revision documental pendiente'];
+        $kitchen = User::factory()->create();
+        Membership::factory()->for($company)->for($kitchen)->create(['role' => MembershipRole::Kitchen]);
+        $this->actingAs($kitchen)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])
+            ->post(route('online-orders.legacy-classification', $request->id), $data)->assertForbidden();
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $otherBranch->id])
+            ->post(route('online-orders.legacy-classification', $request->id), $data)->assertNotFound();
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])
+            ->post(route('online-orders.legacy-classification', $request->id), $data)->assertRedirect()->assertSessionHasNoErrors();
+        $row = \Illuminate\Support\Facades\DB::table('online_legacy_classifications')->sole();
+        $this->assertSame($owner->id, $row->reviewed_by);
+        $this->assertSame($data['evidence'], \Illuminate\Support\Facades\Crypt::decryptString($row->evidence));
+        $this->assertStringNotContainsString($data['evidence'], $row->evidence);
+        $this->post(route('online-orders.legacy-classification', $request->id), $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('online_legacy_classifications', 1);
+        $this->assertNull($request->fresh()->checkout_guard_id);
+        $this->assertSame('pending_confirmation', $request->fresh()->status);
+        $this->assertDatabaseCount('payments', 0);
+        $this->get(route('online-orders.show', $request->id))->assertOk()->assertSee($data['evidence']);
+        try {
+            \Illuminate\Support\Facades\DB::table('online_legacy_classifications')->where('id', $row->id)->delete();
+            $this->fail('La evidencia histórica no se elimina.');
+        } catch (QueryException) {
+            $this->assertDatabaseHas('online_legacy_classifications', ['id' => $row->id]);
+        }
     }
 
     public function test_legacy_request_requires_contact_and_records_audited_cancellation_without_pos_order(): void
@@ -786,6 +851,7 @@ class StorefrontTest extends TestCase
 
     public function test_online_promotion_preserves_price_and_does_not_reserve_stock(): void
     {
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         [$company, $branch, $category, $product] = $this->storefront('Masa y Mana', null);
         $stockVariant = ProductVariant::factory()->for($product)->create();
         $unit = Unit::factory()->for($company)->create();

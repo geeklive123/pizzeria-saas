@@ -11,6 +11,7 @@ use App\Models\InventoryReservation;
 use App\Models\InventoryStock;
 use App\Models\OnlineOrderRequest;
 use App\Models\Order;
+use App\Models\ProductVariant;
 use Brick\Math\BigDecimal;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -40,27 +41,33 @@ class OnlineOrderReservationVerifier
         }
         $order = Order::query()->where('company_id', $request->company_id)->where('branch_id', $request->branch_id)
             ->whereKey($request->pos_order_id)->lockForUpdate()->first();
-        if (! $order || $request->fulfillment !== 'delivery' || $order->type !== OrderType::Takeaway
+        if (! $order || ! in_array($request->fulfillment, ['pickup', 'delivery'], true) || $order->type !== OrderType::Takeaway
             || ! in_array($order->status, [OrderStatus::Open, OrderStatus::ReadyForPayment], true) || (int) $order->created_by !== (int) $operation->system_user_id
             || ! BigDecimal::of($order->total)->isEqualTo($request->total) || $order->payments()->exists()) {
             $this->invalid();
         }
-        $items = $order->items()->with('productVariant')->orderBy('id')->lockForUpdate()->get();
-        $lines = $request->items()->orderBy('id')->get()->keyBy('product_variant_id');
-        if ($items->count() !== $lines->count() || $lines->count() !== $request->items()->count()) {
+        $items = $order->items()->with(['productVariant', 'sections.productVariant', 'modifiers'])->orderBy('id')->lockForUpdate()->get();
+        $lines = $request->items()->orderBy('id')->get()->keyBy('id');
+        if ($items->count() !== $lines->count()) {
             $this->invalid();
         }
         $expected = [];
         foreach ($items as $item) {
-            $line = $lines->get($item->product_variant_id);
+            $linkedId = data_get($item->configuration_snapshot, 'online_request.item_id');
+            $line = $linkedId ? $lines->get($linkedId) : $lines->firstWhere('product_variant_id', $item->product_variant_id);
             if (! $line || ! in_array($item->status, [OrderItemStatus::Draft, OrderItemStatus::PendingPayment], true)
+                || ($linkedId && (int) data_get($item->configuration_snapshot, 'online_request.request_id') !== (int) $request->id)
+                || ($line->configuration === null && (int) $item->product_variant_id !== (int) $line->product_variant_id)
                 || (int) $item->created_by !== (int) $operation->system_user_id
                 || ! BigDecimal::of($item->quantity)->isEqualTo($line->quantity)
                 || ! BigDecimal::of($item->unit_price)->isEqualTo($line->unit_price)
                 || ! BigDecimal::of($item->line_total)->isEqualTo($line->subtotal)) {
                 $this->invalid();
             }
-            $lines->forget($item->product_variant_id);
+            if ($line->configuration !== null) {
+                $this->verifyConfiguration($request, $line, $item);
+            }
+            $lines->forget($line->id);
             try {
                 foreach ($this->requirements->forOrderItem($item, $item->quantity) as $requirement) {
                     $key = $item->id.':'.$requirement['inventory_item']->id;
@@ -101,6 +108,96 @@ class OnlineOrderReservationVerifier
                 $this->availability->forStock($stocks->get($id), reservedQuantity: $reserved);
             }
         } catch (DomainException) {
+            $this->invalid();
+        }
+    }
+
+    private function verifyConfiguration(OnlineOrderRequest $request, $line, $item): void
+    {
+        try {
+            $service = app(OnlinePizzaConfiguration::class);
+            $variant = ProductVariant::query()->where('company_id', $request->company_id)->findOrFail($line->product_variant_id);
+            $current = $service->calculate($request->company, $variant, $line->configuration['selection'] ?? []);
+            if (! $service->matches($line->configuration, $current)) {
+                $this->invalid();
+            }
+            $snapshot = $item->configuration_snapshot ?? [];
+            if ($current['commercial']['type'] === 'pizza') {
+                $actual = $snapshot;
+                unset($actual['online_request']);
+                if (! $service->matches($actual, $current['commercial']['snapshot'])) {
+                    $this->invalid();
+                }
+                $selected = $current['selection']['pizzas'][0];
+                $result = app(PizzaCompositionService::class)->compose($request->company, $selected['sections'], $selected['modifiers'] ?? [], OrderType::Takeaway, $selected['toppings'] ?? []);
+                if ((int) $item->product_variant_id !== (int) $result['primary_variant']->id
+                    || $item->sections->count() !== count($result['sections']) || $item->modifiers->count() !== count($result['modifiers'])) {
+                    $this->invalid();
+                }
+                foreach ($result['sections'] as $expectedSection) {
+                    $section = $item->sections->firstWhere('position', $expectedSection['position']);
+                    if (! $section || (int) $section->product_variant_id !== (int) $expectedSection['variant']->id
+                        || (int) $section->fraction_numerator !== (int) $expectedSection['fraction_numerator']
+                        || (int) $section->fraction_denominator !== (int) $expectedSection['fraction_denominator']
+                        || $section->product_name_snapshot !== $expectedSection['product_name_snapshot']
+                        || $section->variant_name_snapshot !== $expectedSection['variant_name_snapshot']
+                        || ! BigDecimal::of($section->unit_price_snapshot)->isEqualTo($expectedSection['unit_price_snapshot'])) {
+                        $this->invalid();
+                    }
+                }
+                foreach (array_values($result['modifiers']) as $index => $expectedModifier) {
+                    $modifier = $item->modifiers->sortBy('id')->values()->get($index);
+                    $position = $modifier?->order_item_section_id ? $item->sections->firstWhere('id', $modifier->order_item_section_id)?->position : null;
+                    if (! $modifier || (int) $modifier->modifier_option_id !== (int) $expectedModifier['option']->id
+                        || $position !== $expectedModifier['section_position'] || $modifier->type !== $expectedModifier['type']
+                        || $modifier->name_snapshot !== $expectedModifier['name_snapshot']
+                        || ! BigDecimal::of($modifier->price_delta_snapshot)->isEqualTo($expectedModifier['price_delta_snapshot'])
+                        || (int) $modifier->inventory_item_id !== (int) $expectedModifier['inventory_item']?->id
+                        || ! BigDecimal::of($modifier->quantity_snapshot ?? '0')->isEqualTo($expectedModifier['quantity_snapshot'] ?? '0')) {
+                        $this->invalid();
+                    }
+                }
+            } else {
+                if ((int) $item->product_variant_id !== (int) $variant->id || (int) $item->promotion_id !== (int) $variant->promotion?->id
+                    || ! $service->matches($snapshot['pizzas'] ?? [], $current['commercial']['pizzas'])
+                    || ! BigDecimal::of($snapshot['pricing']['base'] ?? '-1')->isEqualTo($current['commercial']['base_price'])
+                    || ! BigDecimal::of($snapshot['pricing']['extras'] ?? '-1')->isEqualTo($current['commercial']['extras_total'])
+                    || ! BigDecimal::of($snapshot['pricing']['total'] ?? '-1')->isEqualTo($line->unit_price)) {
+                    $this->invalid();
+                }
+                $groups = array_map(fn ($group) => [
+                    'ulid' => $group['ulid'] ?? null, 'category_id' => $group['category_id'] ?? null,
+                    'size_key' => $group['size_key'] ?? null, 'quantity' => $group['quantity'] ?? null,
+                    'allow_repeated_flavors' => $group['allow_repeated_flavors'] ?? null,
+                    'allow_fusions' => $group['allow_fusions'] ?? null, 'allow_extras' => $group['allow_extras'] ?? null,
+                    'allow_removals' => $group['allow_removals'] ?? null,
+                ], $snapshot['selection_groups'] ?? []);
+                if (! $service->matches($groups, $current['commercial']['groups'])) {
+                    $this->invalid();
+                }
+                $expected = [];
+                foreach (array_merge($current['commercial']['components'], $current['commercial']['requirements']) as $part) {
+                    $id = (int) $part['inventory_item_id'];
+                    $expected[$id] = ($expected[$id] ?? BigDecimal::zero())->plus($part['quantity']);
+                }
+                $actual = [];
+                foreach ($snapshot['requirements'] ?? [] as $part) {
+                    $id = (int) $part['inventory_item_id'];
+                    if (isset($actual[$id])) {
+                        $this->invalid();
+                    }
+                    $actual[$id] = BigDecimal::of($part['quantity']);
+                }
+                if (count($actual) !== count($expected)) {
+                    $this->invalid();
+                }
+                foreach ($expected as $id => $quantity) {
+                    if (! isset($actual[$id]) || ! $quantity->isEqualTo($actual[$id])) {
+                        $this->invalid();
+                    }
+                }
+            }
+        } catch (\Throwable $exception) {
             $this->invalid();
         }
     }

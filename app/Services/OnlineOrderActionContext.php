@@ -53,11 +53,12 @@ final class OnlineOrderActionContext
         $request = OnlineOrderRequest::query()->whereKey($operation->online_order_request_id)
             ->where('company_id', $order->company_id)->where('branch_id', $order->branch_id)
             ->where('pos_order_id', $order->id)->where('preparation_cash_session_id', $cash->id)
-            ->where('fulfillment', 'delivery')->whereIn('status', ['payment_preparation', 'preparation_invalidated'])
+            ->whereIn('fulfillment', ['pickup', 'delivery'])->where('status', 'payment_preparation')
             ->lockForUpdate()->first();
         if (! $request) {
             throw new DomainException('La solicitud online requiere revisión.');
         }
+        app(OnlineCommercialVersion::class)->assertUnchanged($request);
         $evidence = $intent->reconciliation_data ?? [];
         if (($evidence['qrId'] ?? null) !== $intent->bank_qr_id || ($evidence['currency'] ?? null) !== 'BOB'
             || ! is_string($evidence['amount'] ?? null) || ! preg_match('/^\d+(?:\.\d{1,2})?$/D', $evidence['amount'])
@@ -107,12 +108,12 @@ final class OnlineOrderActionContext
     public static function fromLockedOperation(OnlineOrderRequest $request, CashSession $cash, User $actor, object $operation): self
     {
         if (! config('storefront.online_dynamic_qr_enabled') || DB::transactionLevel() < 1
-            || $request->status !== 'payment_preparation' || $request->fulfillment !== 'delivery'
+            || $request->status !== 'payment_preparation' || ! in_array($request->fulfillment, ['pickup', 'delivery'], true)
             || $request->pos_order_id !== null || $cash->status !== CashSessionStatus::Open
             || ! CashSession::query()->whereKey($cash->id)->where('company_id', $request->company_id)->where('branch_id', $request->branch_id)
                 ->where('opened_by', $cash->opened_by)->where('status', CashSessionStatus::Open->value)->lockForUpdate()->exists()
             || ! OnlineOrderRequest::query()->whereKey($request->id)->where('company_id', $request->company_id)->where('branch_id', $request->branch_id)
-                ->where('status', 'payment_preparation')->where('fulfillment', 'delivery')->where('preparation_cash_session_id', $cash->id)
+                ->where('status', 'payment_preparation')->whereIn('fulfillment', ['pickup', 'delivery'])->where('preparation_cash_session_id', $cash->id)
                 ->whereNull('pos_order_id')->lockForUpdate()->exists()
             || (int) $request->preparation_cash_session_id !== (int) $cash->id
             || (int) $operation->online_order_request_id !== (int) $request->id
@@ -148,12 +149,12 @@ final class OnlineOrderActionContext
     public static function fromLinkedOperation(OnlineOrderRequest $request, CashSession $cash, User $actor, object $operation, Order $order): self
     {
         if (! config('storefront.online_dynamic_qr_enabled') || DB::transactionLevel() < 1
-            || $request->status !== 'payment_preparation' || $request->fulfillment !== 'delivery'
+            || $request->status !== 'payment_preparation' || ! in_array($request->fulfillment, ['pickup', 'delivery'], true)
             || $cash->status !== CashSessionStatus::Open || (int) $cash->opened_by === (int) $actor->id
             || ! CashSession::query()->whereKey($cash->id)->where('company_id', $request->company_id)->where('branch_id', $request->branch_id)
                 ->where('opened_by', $cash->opened_by)->where('status', CashSessionStatus::Open->value)->lockForUpdate()->exists()
             || ! OnlineOrderRequest::query()->whereKey($request->id)->where('company_id', $request->company_id)->where('branch_id', $request->branch_id)
-                ->where('status', 'payment_preparation')->where('fulfillment', 'delivery')->where('preparation_cash_session_id', $cash->id)
+                ->where('status', 'payment_preparation')->whereIn('fulfillment', ['pickup', 'delivery'])->where('preparation_cash_session_id', $cash->id)
                 ->where('pos_order_id', $order->id)->lockForUpdate()->exists()
             || (int) $request->preparation_cash_session_id !== (int) $cash->id
             || (int) $request->pos_order_id !== (int) $order->id
@@ -197,6 +198,17 @@ final class OnlineOrderActionContext
             || (int) $order->created_by !== $this->actorId || (int) $actor->id !== $this->actorId
             || ! app(OnlineSystemIdentityService::class)->isNonInteractiveForBranch($actor, $this->companyId, $this->branchId)) {
             throw new DomainException('La autorización interna no corresponde a esta orden.');
+        }
+    }
+
+    public function assertDeliveryCharge(Order $order, User $actor, string $amount): void
+    {
+        $this->assertOrder($order, $actor);
+        $request = OnlineOrderRequest::query()->whereKey($this->requestId)->where('status', 'payment_preparation')
+            ->where('delivery_coverage', 'paid')->where('delivery_quote_status', 'quoted')->lockForUpdate()->first();
+        if (! $request || ! $request->delivery_quote_expires_at || $request->delivery_quote_expires_at->isPast()
+            || ! BigDecimal::of($request->delivery_amount)->isEqualTo($amount)) {
+            throw new DomainException('El cargo de delivery no corresponde a la cotizacion vigente.');
         }
     }
 }

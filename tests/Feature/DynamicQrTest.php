@@ -870,6 +870,7 @@ class DynamicQrTest extends TestCase
             'idempotency_key' => (string) Str::uuid(), 'customer_name' => 'Cliente', 'customer_phone' => '70000000',
             'fulfillment' => 'delivery', 'address' => 'Calle de prueba', 'reference' => 'Referencia',
             'latitude' => -17.3769946, 'longitude' => -66.1771762, 'location_confirmed' => true,
+            'quote_token' => app(\App\Services\DeliveryQuoteService::class)->create($this->branch, -17.3769946, -66.1771762)['token'],
             'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 1]],
         ])->assertOk()->assertJsonPath('ready', true);
         $preparation = OnlineOrderRequest::query()->sole();

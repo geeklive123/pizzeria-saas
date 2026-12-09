@@ -5,6 +5,70 @@
 @section('main-class', '!max-w-none')
 
 @section('content')
+@if (session('success') === 'Ítem actualizado.')<span data-pos-edit-success hidden></span>@endif
+@if ($errors->any())<template data-pos-edit-errors>@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</template>@endif
+<div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" data-pos-edit-message role="status" hidden></div>
+<style>
+.pos-catalog-toolbar { background:transparent; border:0; box-shadow:none; padding:0; }
+.pos-catalog-toolbar input { min-width:0; }
+.pos-catalog-categories { display:flex; gap:.5rem; overflow-x:auto; padding-bottom:.25rem; }
+.pos-catalog-categories > button { flex:none; white-space:nowrap; }
+.pos-notice { display:flex; align-items:center; gap:.8rem; margin-bottom:1rem; padding:.85rem 1rem; border:1px solid var(--color-orange-200); border-radius:.8rem; background:var(--color-orange-50); color:var(--color-orange-800); }
+.pos-notice strong { display:block; }
+.pos-notice p { color:#76564d; font-size:.85rem; }
+.pos-catalog-toolbar [data-pos-category].is-active { background:var(--color-orange-600); border-color:var(--color-orange-600); color:white; }
+.pos-product-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr)); gap:.8rem; }
+.pos-product-card { min-width:0; padding:.85rem; display:flex; flex-direction:column; }
+.pos-product-grid [data-pos-product][hidden] { display:none; }
+.pos-product-top { display:flex; align-items:flex-start; gap:.8rem; }
+.pos-product-image { width:5.5rem; height:5.5rem; object-fit:cover; border-radius:.7rem; flex:none; }
+.pos-product-info { min-width:0; flex:1; }
+.pos-product-info h2 { line-height:1.25; overflow-wrap:anywhere; }
+.pos-product-info .pos-product-description { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.pos-choose-pizza { width:100%; margin-top:auto; padding-top:.7rem; }
+.pos-choose-pizza button { width:100%; }
+.pos-product-variants { display:flex; flex-wrap:wrap; gap:.45rem; }
+.pos-product-variants > button { flex:1 1 5rem; width:auto; min-width:0; min-height:3.5rem; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.1rem; padding:.35rem; font-size:.8rem; }
+.pos-order-heading { background:var(--color-orange-700); color:white; }
+.pos-order-heading h2, .pos-order-heading p { color:white; }
+.pos-order-heading > span { background:#ffffff24; color:white; }
+.pos-pizza-dialog { width:min(960px,calc(100% - 1.5rem)); max-width:none; max-height:min(96dvh,1000px); margin:auto; padding:0; border:1px solid var(--color-orange-200); border-radius:1rem; color:var(--color-stone-900); background:var(--color-orange-50); box-shadow:0 20px 70px #29101955; overflow:auto; }
+.pos-pizza-dialog::backdrop { background:#1d1114a8; }
+.pos-pizza-header { position:sticky; top:0; z-index:3; display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.55rem 1.25rem; background:var(--color-orange-600); color:white; }
+.pos-pizza-header h2 { font-size:1.35rem; font-weight:750; }
+.pos-pizza-close { width:2.5rem; height:2.5rem; border-radius:.5rem; color:white; font-size:1.8rem; line-height:1; }
+.pos-pizza-close:focus-visible,.pos-pizza-dialog :focus-visible { outline:3px solid #f97316; outline-offset:2px; }
+.pos-pizza-body { padding:.75rem 1.25rem 0; }
+.pos-pizza-intro { display:flex; gap:1rem; align-items:center; border:1px solid var(--color-orange-200); border-radius:.8rem; padding:.6rem; background:var(--color-orange-100); }
+.pos-pizza-intro img { width:6rem; height:6rem; object-fit:cover; border-radius:.7rem; flex:none; }
+.pos-pizza-intro div { min-width:0; }
+.pos-pizza-intro h3 { font-size:1.25rem; font-weight:750; overflow-wrap:anywhere; }
+.pos-toppings { max-height:12rem; overflow:auto; padding:.15rem; }
+.pos-topping-details { border-top:1px solid var(--color-orange-200); padding-top:.6rem; }
+.pos-topping-details summary { cursor:pointer; color:var(--color-orange-800); font-weight:700; }
+.pos-topping-selected { font-size:.75rem; color:var(--color-stone-600); overflow-wrap:anywhere; }
+.pos-flavors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+.pos-flavors[data-count="1"] { grid-template-columns:1fr; }
+.pos-flavors > [data-pizza-section] { min-width:0; padding:.5rem; border-color:var(--color-orange-200); background:white; }
+.pos-flavors > [data-pizza-section][hidden] { display:none; }
+.pos-flavor-illustration { display:none; width:4rem; height:4rem; align-self:center; justify-self:center; color:var(--color-orange-600); }
+.pos-flavors:not([data-count="1"]) .pos-flavor-illustration { display:block; grid-column:1 / -1; }
+.pos-flavor-illustration path { display:none; }
+.pos-flavors[data-count="2"] [data-split="2"], .pos-flavors[data-count="3"] [data-split="3"], .pos-flavors[data-count="4"] [data-split="4"] { display:block; }
+.pos-quantity-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap:.8rem; align-items:end; border-block:1px solid #eee4e1; padding:.8rem 0; }
+.pos-quantity-control { display:flex; align-items:center; gap:.3rem; }
+.pos-quantity-control button { width:2.5rem; height:2.5rem; border-radius:.5rem; background:var(--color-orange-600); color:white; font-size:1.3rem; flex:none; }
+.pos-quantity-control input { text-align:center; min-width:0; width:4rem; }
+.pos-pizza-actions { position:sticky; bottom:0; z-index:2; display:grid; grid-template-columns:minmax(7rem,auto) minmax(13rem,auto); justify-content:end; gap:.7rem; margin:0 -1.25rem; padding:.7rem 1.25rem max(.7rem,env(safe-area-inset-bottom)); border-top:1px solid var(--color-orange-200); background:var(--color-orange-50); }
+.pos-pizza-actions .btn-primary { background:var(--color-orange-600); }
+.pos-pizza-form.is-edit { display:flex; flex-direction:column; }
+.pos-pizza-form.is-edit .pos-quantity-row { order:-3; }
+.pos-pizza-form.is-edit [data-edit-summary] { order:-2; }
+.pos-pizza-form [data-edit-config-part][hidden], .pos-pizza-form [data-edit-summary][hidden] { display:none; }
+.pos-pizza-dialog [aria-pressed="true"], .pos-pizza-dialog [data-pizza-section-count].is-active { border-color:var(--color-orange-600); background:var(--color-orange-600); color:white; }
+.pos-pizza-dialog [data-pizza-size-option]:disabled + span { opacity:.55; cursor:not-allowed; background:var(--color-stone-100); }
+@media (max-width:600px) { .pos-pizza-dialog { width:100%; height:100dvh; max-height:100dvh; border:0; border-radius:0; } .pos-pizza-body { padding:.7rem .8rem 0; } .pos-pizza-intro img { width:4.5rem; height:4.5rem; } .pos-quantity-row { grid-template-columns:1fr 1fr; } .pos-quantity-row > :first-child { grid-column:1 / -1; } .pos-pizza-actions { grid-template-columns:minmax(0,1fr) minmax(0,2fr); margin:0 -.8rem; padding:.7rem .8rem max(.7rem,env(safe-area-inset-bottom)); } }
+</style>
 @if($order->type === \App\Enums\OrderType::Takeaway && $order->status === \App\Enums\OrderStatus::Paid && $order->takeawayDelivery && ! $order->takeawayDelivery->delivered_at)
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
         <strong>Pagado · Pendiente de entrega</strong>
@@ -141,41 +205,62 @@
 <div class="grid min-w-0 items-start gap-6 min-[1180px]:grid-cols-[minmax(0,2.15fr)_minmax(20rem,1fr)]">
     <section class="min-w-0">
         @if ($order->status === \App\Enums\OrderStatus::Open)
-            <div class="card mb-4 p-4">
-                <input class="input" type="search" placeholder="Buscar producto..." data-pos-search autofocus>
-                <div class="mt-3 flex flex-wrap gap-2">
-                    <button class="btn-secondary" type="button" data-pos-category="all">Todos</button>
-                    @if ($promotions->isNotEmpty())
-                        <button class="btn-secondary" type="button" data-pos-category="promotions">Promociones</button>
+            @php($productImages = app(\App\Support\ProductImageVariants::class))
+            <div class="pos-notice"><span aria-hidden="true" class="text-2xl">♧</span><div><strong>Catálogo de productos</strong><p>Elige una pizza y personaliza su tamaño y sabores.</p></div></div>
+            <div class="card pos-catalog-toolbar mb-4 p-4">
+                <label class="sr-only" for="pos-catalog-search">Buscar en el catálogo</label><input class="input" id="pos-catalog-search" type="search" placeholder="Buscar pizza o producto..." data-pos-search autofocus>
+                @php($catalogCategories = $products->pluck('category')->merge($promotions->map(fn ($promotion) => $promotion->productVariant->product->category))->filter()->unique('id'))
+                @php($categoryKey = fn ($name) => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii(trim($name))))
+                @php($catalogCategories = $catalogCategories->reject(fn ($category) =>
+                        $categoryKey($category->name) === 'promociones' && $promotions->isNotEmpty()
+                        && ! $products->contains('category_id', $category->id)
+                        && $promotions->every(fn ($promotion) => $promotion->productVariant->product->category_id === $category->id)
+                    )->sortBy(fn ($category) => ($categoryKey($category->name) === 'extras' ? '1' : '0').$categoryKey($category->name)))
+                @php($categoryNameCounts = $catalogCategories->countBy(fn ($category) => $categoryKey($category->name)))
+                <div class="pos-catalog-categories mt-3" aria-label="Categorías del catálogo">
+                    <button class="btn-secondary" type="button" data-pos-category="all" aria-pressed="true">Todos</button>
+                    @if ($products->contains('type', \App\Enums\ProductType::Pizza))
+                        <button class="btn-secondary" type="button" data-pos-category="type:pizza" aria-pressed="false">Pizzas</button>
                     @endif
-                    @if ($toppingOptions->isNotEmpty())
-                        <button class="btn-secondary" type="button" data-pos-category="extras">Extras</button>
+                    @if ($products->contains('type', \App\Enums\ProductType::Beverage))
+                        <button class="btn-secondary" type="button" data-pos-category="type:beverage" aria-pressed="false">Bebidas</button>
                     @endif
-                    @foreach ($products->pluck('category')->filter()->unique('id') as $category)
-                        <button class="btn-secondary" type="button" data-pos-category="{{ $category->id }}">{{ $category->name }}</button>
+                    @foreach ($catalogCategories->filter(fn ($category) => $categoryKey($category->name) !== 'extras') as $category)
+                        @php($key = $categoryKey($category->name))
+                        @php($conflicts = ($key === 'promociones' && $promotions->isNotEmpty()) || ($key === 'pizzas' && $products->contains('type', \App\Enums\ProductType::Pizza)) || ($key === 'bebidas' && $products->contains('type', \App\Enums\ProductType::Beverage)) || $key === 'todos')
+                        @php($suffix = $categoryNameCounts[$key] > 1 ? ' (categoría #'.$category->id.')' : ($conflicts ? ' (categoría)' : ''))
+                        <button class="btn-secondary" type="button" data-pos-category="category:{{ $category->id }}" aria-pressed="false">{{ $category->name }}{{ $suffix }}</button>
                     @endforeach
+                    @if ($promotions->isNotEmpty())
+                        <button class="btn-secondary" type="button" data-pos-category="special:promotions" aria-pressed="false">Promociones</button>
+                    @endif
+                    @foreach ($catalogCategories->filter(fn ($category) => $categoryKey($category->name) === 'extras') as $category)
+                        @php($suffix = $categoryNameCounts['extras'] > 1 ? ' (categoría #'.$category->id.')' : ($toppingOptions->isNotEmpty() ? ' (categoría)' : ''))
+                        <button class="btn-secondary" type="button" data-pos-category="category:{{ $category->id }}" aria-pressed="false">{{ $category->name }}{{ $suffix }}</button>
+                    @endforeach
+                    @if ($toppingOptions->isNotEmpty())
+                        <button class="btn-secondary" type="button" data-pos-category="special:extras" aria-pressed="false">Extras</button>
+                    @endif
                 </div>
             </div>
 
             @if ($pizzaVariants->isNotEmpty())
                 @php($initialPizzaSizeKey = $pizzaVariants->keys()->first())
                 @php($initialPizzaVariants = $pizzaVariants->get($initialPizzaSizeKey, collect()))
-                <div class="card mb-5 p-5" data-pizza-composer tabindex="-1" hidden>
-                    <div class="flex items-start justify-between gap-4">
-                        <div>
-                        <h2 class="text-lg font-semibold">Agregar pizza</h2>
-                        <p class="text-sm text-stone-500">La venta normal inicia como pizza completa de un solo sabor. Combinar es opcional en Mediana y Grande.</p>
+                <dialog class="pos-pizza-dialog" data-pizza-composer aria-labelledby="pizza-dialog-title">
+                    <div class="pos-pizza-header"><h2 id="pizza-dialog-title">Configurar pizza</h2><button class="pos-pizza-close" type="button" data-close-pizza-composer aria-label="Cerrar">×</button></div>
+                    <div class="pos-pizza-body">
+                        <div class="pos-pizza-intro"><img data-pizza-image src="{{ asset('images/product-placeholder.svg') }}" data-fallback-src="{{ asset('images/product-placeholder.svg') }}" width="112" height="112" decoding="async" alt=""><div><h3 data-pizza-product-name>Pizza</h3><p class="text-sm text-stone-500" data-pizza-description></p><p class="text-sm text-stone-500" data-pizza-create-note>La venta normal inicia como pizza completa de un solo sabor. Combinar es opcional en Mediana y Grande.</p></div></div>
                         @if ($pizzaVariants->flatten(1)->contains(fn ($variant) => $variant->sellable_availability->mode === 'recipe_pending'))
                             <p class="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
                                 Recetas pendientes de cantidades: estas pizzas pueden registrarse y enviarse a cocina, pero no reservarán ni descontarán ingredientes hasta configurar sus gramajes.
                             </p>
                         @endif
-                        </div>
-                        <button class="btn-secondary shrink-0" type="button" data-close-pizza-composer>Volver al catálogo</button>
-                    </div>
-                    <form method="POST" action="{{ route('orders.items.store', $order->ulid) }}" class="mt-4 space-y-4" data-pizza-form>
+                    <form method="POST" action="{{ route('orders.items.store', $order->ulid) }}" class="pos-pizza-form mt-4 space-y-4" data-pizza-form>
                         @csrf
-                        <input type="hidden" name="quantity" value="1">
+                        <input type="hidden" name="_method" value="PUT" data-pizza-edit-method disabled>
+                        <section class="rounded-xl border border-orange-200 bg-white p-3" data-edit-summary hidden><h3 class="font-bold">Configuración actual</h3><p class="mt-1 text-sm" data-edit-configuration></p><p class="mt-1 text-sm" data-edit-notes></p><p class="mt-1 text-xs text-stone-600">Al guardar, el servidor vuelve a calcular la pizza con los precios vigentes.</p><button class="btn-secondary mt-3" type="button" data-edit-toggle aria-expanded="false">Cambiar configuración</button></section>
+                        <div data-edit-config-part>
                         <fieldset>
                             <legend class="label">Tamaño</legend>
                             <input type="hidden" value="{{ $initialPizzaSizeKey }}" data-pizza-size>
@@ -192,7 +277,7 @@
                                         >
                                         <span class="flex min-h-16 flex-col justify-center rounded-xl border border-stone-200 bg-white px-3 py-2 text-left transition hover:border-orange-300 peer-checked:border-orange-500 peer-checked:bg-orange-50 peer-checked:text-orange-900 peer-checked:ring-2 peer-checked:ring-orange-200 peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500">
                                             <strong class="text-sm">{{ \App\Support\UiFormatter::variantName($variants->first()->name, $sizeKey) }}</strong>
-                                            <span class="text-xs text-stone-500">{{ $variants->count() }} {{ $variants->count() === 1 ? 'sabor' : 'sabores' }}</span>
+                                            <span class="text-xs text-stone-500" data-pizza-size-price="{{ $sizeKey }}">{{ $variants->count() }} {{ $variants->count() === 1 ? 'sabor' : 'sabores' }}</span>
                                         </span>
                                     </label>
                                 @endforeach
@@ -202,10 +287,12 @@
                             <template data-pizza-options="{{ $sizeKey }}">
                                 <option value="">Selecciona un sabor</option>
                                 @foreach ($variants as $variant)
+                                    @php($variantImage = $productImages->resolve($variant->product->image_path))
                                     <option
                                         value="{{ $variant->ulid }}"
                                          data-size-key="{{ $sizeKey }}"
                                          data-product-id="{{ $variant->product_id }}"
+                                         data-product-name="{{ $variant->product->name }}" data-description="{{ $variant->product->description }}" data-image="{{ $variantImage['modal'] }}"
                                         data-price="{{ $variant->price }}"
                                         data-availability="{{ $variant->sellable_availability->availableQuantity }}"
                                         data-availability-mode="{{ $variant->sellable_availability->mode }}"
@@ -214,11 +301,10 @@
                             </template>
                         @endforeach
                         <div>
-                            <button class="btn-secondary" type="button" data-pizza-combine-toggle @if ($initialPizzaSizeKey === 'personal') hidden @endif>+ Combinar sabores</button>
+                            <span class="label">Tipo de pizza</span><div class="grid grid-cols-2 gap-2"><button class="btn-secondary" type="button" data-close-pizza-combination aria-pressed="true">Un solo sabor</button><button class="btn-secondary" type="button" data-pizza-combine-toggle aria-pressed="false" @if ($initialPizzaSizeKey === 'personal') hidden @endif>+ Combinar sabores</button></div>
                             <div class="mt-3" data-pizza-combination hidden>
                             <div class="flex items-center justify-between gap-3">
                             <span class="label">¿Cuántos sabores?</span>
-                            <button class="text-sm font-semibold text-red-700" type="button" data-close-pizza-combination>Cancelar combinación</button>
                             </div>
                             <div class="flex flex-wrap gap-2">
                                 @foreach ([2, 3, 4] as $count)
@@ -228,16 +314,20 @@
                             <p class="mt-2 hidden rounded-xl bg-amber-50 p-3 text-sm text-amber-800" data-pizza-compatibility></p>
                             </div>
                         </div>
+                        <div class="pos-flavors" data-pizza-flavors data-count="1">
+                        <svg class="pos-flavor-illustration" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="32" cy="32" r="28"/><path data-split="2" d="M32 4v56"/><path data-split="3" d="M32 32V4M32 32 8 46M32 32l24 14"/><path data-split="4" d="M32 4v56M4 32h56"/></svg>
                         @foreach ([0, 1, 2, 3] as $index)
                             <div class="rounded-xl border border-stone-200 p-3" data-pizza-section="{{ $index }}" @if ($index > 0) hidden @endif>
-                                <label class="label" data-pizza-section-label>Sabor</label>
-                                <select class="input" name="sections[{{ $index }}][variant]" data-pizza-variant data-loaded-size-key="{{ $initialPizzaSizeKey }}">
+                                <label class="label" for="pizza-section-{{ $index }}" data-pizza-section-label>Sabor</label>
+                                <select class="input" id="pizza-section-{{ $index }}" name="sections[{{ $index }}][variant]" data-pizza-variant data-loaded-size-key="{{ $initialPizzaSizeKey }}">
                                     <option value="">Selecciona un sabor</option>
                                     @foreach ($initialPizzaVariants as $variant)
+                                        @php($variantImage = $productImages->resolve($variant->product->image_path))
                                         <option
                                             value="{{ $variant->ulid }}"
                                              data-size-key="{{ $initialPizzaSizeKey }}"
                                              data-product-id="{{ $variant->product_id }}"
+                                             data-product-name="{{ $variant->product->name }}" data-description="{{ $variant->product->description }}" data-image="{{ $variantImage['modal'] }}"
                                             data-price="{{ $variant->price }}"
                                             data-availability="{{ $variant->sellable_availability->availableQuantity }}"
                                             data-availability-mode="{{ $variant->sellable_availability->mode }}"
@@ -247,15 +337,17 @@
                                 <p class="mt-1 text-xs text-stone-500" data-pizza-availability></p>
                             </div>
                         @endforeach
-                        <p class="hidden rounded-xl bg-red-50 p-3 text-sm text-red-700" data-pizza-error></p>
+                        </div>
 
                         @if ($toppingOptions->isNotEmpty())
-                            <fieldset>
-                                <legend class="label">Toppings / extras</legend>
+                            <details class="pos-topping-details" open>
+                                <summary>Toppings / extras</summary>
+                                <p class="pos-topping-selected" data-pizza-selected-toppings aria-live="polite">Ningún topping seleccionado.</p>
                                 <p class="mb-2 text-xs text-stone-500">Se aplican una vez a la pizza completa, incluso cuando combinas sabores.</p>
-                                <div class="grid gap-2 sm:grid-cols-2">
+                                <label class="label" for="pizza-topping-search">Buscar topping</label><input class="input mb-2" id="pizza-topping-search" type="search" placeholder="Buscar topping..." data-pizza-topping-search>
+                                <div class="pos-toppings grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                                     @foreach ($toppingOptions as $option)
-                                        <label class="cursor-pointer">
+                                        <label class="cursor-pointer" data-topping-item data-topping-name="{{ str($option->name)->lower() }}">
                                             <input
                                                 class="peer sr-only"
                                                 type="checkbox"
@@ -272,16 +364,21 @@
                                         </label>
                                     @endforeach
                                 </div>
-                            </fieldset>
+                            </details>
                         @endif
+                        </div>
+                        <p class="rounded-xl bg-red-50 p-3 text-sm text-red-700" data-pizza-error tabindex="-1" role="alert" hidden></p>
 
+                        <div class="pos-quantity-row"><div><label class="label" for="pizza-quantity">Cantidad de pizzas</label><div class="pos-quantity-control"><button type="button" data-quantity-step="-1" aria-label="Disminuir cantidad">−</button><input class="input" id="pizza-quantity" name="quantity" type="number" min="1" step="1" value="1" required data-quantity-input><button type="button" data-quantity-step="1" aria-label="Aumentar cantidad">+</button></div></div><div><span class="label">Precio unitario</span><strong data-pizza-unit-price>—</strong></div><div><span class="label">Subtotal estimado</span><strong data-pizza-subtotal>—</strong></div></div>
                         <div class="rounded-xl bg-orange-50 p-3 text-sm text-orange-900">
                             <div class="flex justify-between"><span>Precio pizza</span><strong data-pizza-base-price>—</strong></div>
                             <div class="mt-1 flex justify-between"><span>Extras</span><strong data-pizza-extras-price>Bs 0,00</strong></div>
-                            <div class="mt-2 flex justify-between border-t border-orange-200 pt-2 text-base"><span>TOTAL</span><strong data-pizza-price>—</strong></div>
-                            <p class="mt-2 text-xs">Estimación inmediata. El servidor recalcula y valida el precio final.</p>
+                            <div class="mt-2 flex justify-between border-t border-orange-200 pt-2 text-base"><span>Total unitario estimado</span><strong data-pizza-price>—</strong></div>
+                            <div class="mt-1 flex justify-between"><span>Cantidad</span><strong data-pizza-summary-quantity>1</strong></div>
+                            <p class="mt-2 text-xs">Estimación sin modificadores adicionales. El servidor recalcula y valida el precio final.</p>
                         </div>
 
+                        <div data-edit-config-part>
                         @if ($modifierOptions->isNotEmpty())
                             <div>
                                 <span class="label">Extras e ingredientes removidos</span>
@@ -322,15 +419,17 @@
                                 <input class="input" name="notes" maxlength="500" placeholder="Bien cocida, cortar en 8…">
                             </div>
                         </div>
-                        <button class="btn-primary w-full">Agregar pizza</button>
+                        </div>
+                        <div class="pos-pizza-actions"><button class="btn-secondary" type="button" data-close-pizza-composer>Cancelar</button><button class="btn-primary w-full" data-pizza-submit>Agregar al pedido</button></div>
                     </form>
-                </div>
+                    </div>
+                </dialog>
             @endif
 
-            <div class="grid gap-4 min-[1280px]:grid-cols-2 min-[1800px]:grid-cols-3">
+            <div class="pos-product-grid">
                 @foreach ($promotions as $promotion)
                     @php($promotionAvailable = \Brick\Math\BigDecimal::of($promotion->sellable_availability->availableQuantity)->isGreaterThan(0))
-                    <article class="card border-orange-200 bg-orange-50/40 p-5" data-pos-product data-name="{{ str($promotion->productVariant->product->name)->lower() }}" data-category="promotions" data-product-kind="promotion">
+                    <article class="card border-orange-200 bg-orange-50/40 p-5" data-pos-product data-name="{{ str($promotion->productVariant->product->name)->lower() }}" data-category="category:{{ $promotion->productVariant->product->category_id }}" data-special="special:promotions" data-product-kind="promotion">
                         <p class="text-xs font-semibold uppercase tracking-wide text-orange-700">Promoción</p>
                         <h2 class="mt-1 text-lg font-semibold">{{ $promotion->productVariant->product->name }}</h2>
                         <p class="mt-1 text-xl font-bold text-orange-700">{{ \App\Support\UiFormatter::money($promotion->productVariant->price) }}</p>
@@ -354,7 +453,7 @@
                 @foreach ($toppingOptions as $option)
                     @php($extraUntracked = $option->standalone_availability === null)
                     @php($extraAvailable = $extraUntracked || \Brick\Math\BigDecimal::of($option->standalone_availability)->isGreaterThan(0))
-                    <article class="card border-emerald-200 bg-emerald-50/30 p-5" data-pos-product data-name="{{ str($option->name)->lower() }}" data-category="extras" data-product-kind="standalone-extra">
+                    <article class="card border-emerald-200 bg-emerald-50/30 p-5" data-pos-product data-name="{{ str($option->name)->lower() }}" data-special="special:extras" data-product-kind="standalone-extra">
                         <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Extra independiente</p>
                         <h2 class="mt-1 text-lg font-semibold">{{ $option->name }}</h2>
                         @if($option->description)<p class="mt-1 text-sm text-stone-600">{{ $option->description }}</p>@endif
@@ -369,28 +468,35 @@
                     </article>
                 @endforeach
                 @foreach ($products as $product)
-                    <article class="card p-5" data-pos-product data-name="{{ str($product->name)->lower() }}" data-category="{{ $product->category_id }}" data-product-kind="{{ $product->type->value }}">
+                    @php($productImage = $productImages->resolve($product->image_path))
+                    <article class="card pos-product-card p-5" data-pos-product data-name="{{ str($product->name)->lower() }}" data-category="category:{{ $product->category_id }}" data-product-kind="{{ $product->type->value }}">
+                        <div class="pos-product-top"><img class="pos-product-image" src="{{ $productImage['card'] }}" @if($productImage['srcset']) srcset="{{ $productImage['srcset'] }}" sizes="88px" @endif width="88" height="88" alt="" loading="{{ $loop->index < 4 ? 'eager' : 'lazy' }}" @if($loop->first) fetchpriority="high" @endif decoding="async" data-fallback-src="{{ asset('images/product-placeholder.svg') }}" onerror="this.onerror=null;this.removeAttribute('srcset');this.src=this.dataset.fallbackSrc"><div class="pos-product-info">
                         <h2 class="text-lg font-semibold">{{ $product->name }}</h2>
                         <p class="text-xs text-stone-500">{{ $product->category?->name }}</p>
                         @if ($product->description)
-                            <p class="mt-2 line-clamp-2 text-sm text-stone-600">{{ $product->description }}</p>
+                            <p class="pos-product-description mt-2 text-sm text-stone-600">{{ $product->description }}</p>
                         @endif
-                        <div class="mt-4 space-y-3">
-                            @foreach ($product->variants as $variant)
-                                @if ($product->type === \App\Enums\ProductType::Pizza)
+                        </div></div>
+                        @if ($product->type === \App\Enums\ProductType::Pizza)
+                            @php($variant = $product->variants->first())
+                            @if ($variant)
+                                <div class="pos-choose-pizza">
                                     <button
-                                        class="btn-secondary flex w-full items-center justify-between gap-3 text-left"
+                                        class="btn-primary"
                                         type="button"
                                         data-open-pizza-composer
-                                         data-pizza-size-key="{{ $variant->compatibility_size_key }}"
-                                         data-pizza-variant="{{ $variant->ulid }}"
-                                         data-pizza-product-id="{{ $variant->product_id }}"
+                                        data-pizza-size-key="{{ $variant->compatibility_size_key }}"
+                                        data-pizza-variant="{{ $variant->ulid }}"
+                                        data-pizza-product-id="{{ $variant->product_id }}"
+                                        aria-label="Elegir pizza {{ $product->name }}"
                                     >
-                                        <span>{{ \App\Support\UiFormatter::variantName($variant->name, $variant->compatibility_size_key) }}</span>
-                                        <strong class="text-orange-700">{{ \App\Support\UiFormatter::money($variant->price) }}</strong>
+                                        Elegir pizza
                                     </button>
-                                    @continue
-                                @endif
+                                </div>
+                            @endif
+                        @else
+                        <div class="mt-4 space-y-3">
+                            @foreach ($product->variants as $variant)
                                 @php($untracked = $variant->sellable_availability->mode === 'untracked')
                                 @php($available = $untracked || \Brick\Math\BigDecimal::of($variant->sellable_availability->availableQuantity)->isGreaterThan(0))
                                 <form method="POST" action="{{ route('orders.items.store', $order->ulid) }}" class="flex items-center justify-between gap-3 rounded-xl border border-stone-200 p-3">
@@ -406,8 +512,10 @@
                                 </form>
                             @endforeach
                         </div>
+                        @endif
                     </article>
                 @endforeach
+                <div class="rounded-xl border border-dashed border-stone-300 bg-white p-6 text-center text-sm text-stone-600" data-pos-empty role="status" aria-live="polite" hidden>No se encontraron productos para esta búsqueda y categoría.</div>
             </div>
         @elseif(! $isAtEndCheckout)
             <div class="card p-8 text-center">
@@ -419,7 +527,7 @@
     </section>
 
     <aside class="card min-w-0 w-full self-start border-stone-200 shadow-md shadow-stone-200/40 min-[1180px]:sticky min-[1180px]:top-24 min-[1180px]:max-h-[calc(100vh-7rem)] min-[1180px]:overflow-y-auto min-[1180px]:overscroll-contain">
-        <div class="flex items-start gap-3 border-b border-stone-100 px-5 py-5">
+        <div class="pos-order-heading flex items-start gap-3 border-b border-stone-100 px-5 py-5">
             <span class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-600" aria-hidden="true">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10v3h2v15l-2-1.5L15 21l-3-1.5L9 21l-2-1.5L5 21V6h2V3Z"/><path d="M9 3h6M8.5 10h7M8.5 14h7"/></svg>
             </span>
@@ -497,6 +605,21 @@
                     @if ($item->status === \App\Enums\OrderItemStatus::Draft && $order->status === \App\Enums\OrderStatus::Open)
                         @can('update', $order)
                             @if(($item->configuration_snapshot['pizzas'] ?? []) === [])
+                            @if ($item->sections->isNotEmpty())
+                                @php($editCatalog = $modifierOptions->concat($toppingOptions)->keyBy('id'))
+                                @php($editMissing = $item->modifiers->contains(fn ($modifier) => ! $editCatalog->has($modifier->modifier_option_id)))
+                                @php($editPayload = [
+                                    'url' => route('orders.items.update', [$order->ulid, $item->ulid]),
+                                    'sizeKey' => $item->configuration_snapshot['size_key'] ?? '',
+                                    'sections' => $item->sections->sortBy('position')->map(fn ($section) => $section->productVariant?->ulid)->values()->all(),
+                                    'toppings' => $item->modifiers->filter(fn ($modifier) => $toppingOptions->contains('id', $modifier->modifier_option_id))->map(fn ($modifier) => $editCatalog->get($modifier->modifier_option_id)->ulid)->values()->all(),
+                                    'modifiers' => $item->modifiers->filter(fn ($modifier) => $modifierOptions->contains('id', $modifier->modifier_option_id))->map(fn ($modifier) => ['id' => $editCatalog->get($modifier->modifier_option_id)->ulid, 'position' => $modifier->section?->position])->values()->all(),
+                                    'quantity' => \App\Support\UiFormatter::inputQuantity($item->quantity), 'fulfillment' => $item->fulfillment_type->value, 'notes' => $item->notes,
+                                    'summary' => $item->sections->pluck('product_name_snapshot')->join(' / '), 'modifiersSummary' => $item->modifiers->pluck('name_snapshot')->join(', '),
+                                    'unitPrice' => $item->unit_price, 'missing' => $editMissing,
+                                ])
+                                <button class="btn-secondary ml-auto mt-3 flex" type="button" data-edit-pizza='@json($editPayload)' @disabled($pizzaVariants->isEmpty())>Modificar pizza</button>
+                            @else
                             <details class="group mt-3">
                                 <summary class="ml-auto flex min-h-10 w-fit cursor-pointer list-none items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-orange-300 hover:text-orange-700">
                                     <span aria-hidden="true">✎</span><span class="group-open:hidden">Editar</span><span class="hidden group-open:inline">Cerrar edición</span>
@@ -568,6 +691,7 @@
                                 <button class="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-orange-100 px-4 py-2.5 text-sm font-semibold text-orange-800 transition hover:bg-orange-200">Guardar cambios</button>
                             </form>
                             </details>
+                            @endif
                             @else
                                 <p class="ml-10 mt-3 rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600">La promoción con pizzas se configura como una unidad. Para cambiarla, elimínala y vuelve a agregarla.</p>
                             @endif

@@ -11,6 +11,7 @@ use App\Models\OrderItem;
 use App\Models\Promotion;
 use App\Models\User;
 use App\Services\CompanyAccessService;
+use App\Services\OnlineOrderActionContext;
 use App\Services\OnlineOrderCommercialGuard;
 use App\Services\OrderTotalsService;
 use App\Services\PromotionPizzaSelectionService;
@@ -28,9 +29,13 @@ class AddPromotionToOrderAction
         private readonly PromotionPizzaSelectionService $pizzaSelections,
     ) {}
 
-    public function execute(Order $order, Promotion $promotion, int|string $quantity, User $user, ?OrderType $fulfillment = null, ?string $notes = null, array $pizzas = []): OrderItem
+    public function execute(Order $order, Promotion $promotion, int|string $quantity, User $user, ?OrderType $fulfillment = null, ?string $notes = null, array $pizzas = [], ?OnlineOrderActionContext $online = null): OrderItem
     {
-        $this->access->ensure($user, $order->company, Permission::ManageOrders);
+        if ($online) {
+            $online->assertOrder($order, $user);
+        } else {
+            $this->access->ensure($user, $order->company, Permission::ManageOrders);
+        }
         $quantity = BigDecimal::of($quantity)->toScale(3, RoundingMode::HalfUp);
         if ($quantity->isLessThanOrEqualTo(0) || (int) $promotion->company_id !== (int) $order->company_id) {
             throw new DomainException('La cantidad o la promoción seleccionada no es válida.');

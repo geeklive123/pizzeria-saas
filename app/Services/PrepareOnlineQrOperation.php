@@ -19,12 +19,12 @@ class PrepareOnlineQrOperation
 
     public function execute(Company $company, Branch $branch, OnlineOrderRequest $preparation): object
     {
-        $actor = $this->identities->forBranch($company, $branch);
+        $actor = $this->authorizedActor($company, $branch, $preparation);
 
         return $this->preparations->withUsable($company, $branch, $preparation,
             function (OnlineOrderRequest $locked, CashSession $session) use ($company, $branch, $actor): object {
-                if ($locked->fulfillment !== 'delivery') {
-                    throw new DomainException('La operación QR online requiere delivery.');
+                if (! in_array($locked->fulfillment, ['pickup', 'delivery'], true)) {
+                    throw new DomainException('La modalidad del pedido requiere revisión.');
                 }
                 $operation = DB::table('online_qr_operations')->where('online_order_request_id', $locked->id)->lockForUpdate()->first();
                 if ($operation) {
@@ -45,12 +45,12 @@ class PrepareOnlineQrOperation
     /** Local work only; bank calls must occur after this transaction commits. */
     public function withPendingOperation(Company $company, Branch $branch, OnlineOrderRequest $preparation, callable $operation): mixed
     {
-        $actor = $this->identities->forBranch($company, $branch);
+        $actor = $this->authorizedActor($company, $branch, $preparation);
 
         return $this->preparations->withUsable($company, $branch, $preparation,
             function (OnlineOrderRequest $locked, CashSession $session) use ($company, $branch, $actor, $operation): mixed {
-                if ($locked->fulfillment !== 'delivery') {
-                    throw new DomainException('La operación QR online requiere delivery.');
+                if (! in_array($locked->fulfillment, ['pickup', 'delivery'], true)) {
+                    throw new DomainException('La modalidad del pedido requiere revisión.');
                 }
                 $context = DB::table('online_qr_operations')->where('online_order_request_id', $locked->id)->lockForUpdate()->first();
                 if (! $context) {
@@ -69,5 +69,18 @@ class PrepareOnlineQrOperation
             || (int) $operation->system_user_id !== (int) $actor->id || $operation->status !== 'pending_emission') {
             throw new DomainException('El contexto de la operación online requiere revisión.');
         }
+    }
+
+    private function authorizedActor(Company $company, Branch $branch, OnlineOrderRequest $preparation): User
+    {
+        DB::transaction(function () use ($company, $branch, $preparation): void {
+            $guard = DB::table('online_checkout_guards')->where('id', $preparation->checkout_guard_id)
+                ->where('company_id', $company->id)->where('branch_id', $branch->id)->lockForUpdate()->first();
+            if (! $guard || $guard->capability_revoked_at !== null) {
+                throw new DomainException('La autorización de este checkout fue revocada o requiere revisión.');
+            }
+        }, 3);
+
+        return $this->identities->forBranch($company, $branch);
     }
 }

@@ -45,6 +45,7 @@ class OnlinePaymentPreparationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         $this->withoutVite();
         $this->company = Company::factory()->create();
         $this->branch = Branch::factory()->for($this->company)->create();
@@ -63,8 +64,10 @@ class OnlinePaymentPreparationTest extends TestCase
 
     private function input(): array
     {
+        $quote = app(\App\Services\DeliveryQuoteService::class)->create($this->branch, -17.3769946, -66.1771762);
         return ['idempotency_key' => (string) Str::uuid(), 'customer_name' => 'Cliente prueba', 'customer_phone' => '70000000', 'fulfillment' => 'delivery',
             'address' => 'Calle de prueba', 'reference' => 'Portón', 'latitude' => -17.3769946, 'longitude' => -66.1771762, 'location_confirmed' => true,
+            'quote_token' => $quote['token'],
             'items' => [['variant_ulid' => $this->variant->ulid, 'quantity' => 2]]];
     }
 
@@ -74,6 +77,53 @@ class OnlinePaymentPreparationTest extends TestCase
 
         return CashSession::query()->create(['company_id' => $this->company->id, 'branch_id' => $this->branch->id, 'cash_register_id' => $register->id,
             'active_cash_register_id' => $register->id, 'opened_by' => $this->owner->id, 'opening_amount' => '0.00', 'status' => 'open', 'opened_at' => now()]);
+    }
+
+    public function test_commercial_versions_preserve_original_amounts_when_a_new_cart_is_prepared(): void
+    {
+        config()->set('storefront.delivery_payment_preparation_enabled', true);
+        $this->openCash();
+        $data = $this->input();
+        $this->postJson(route('storefront.preparation.store'), $data)->assertOk();
+        $first = OnlineOrderRequest::query()->sole();
+        $version = DB::table('online_commercial_versions')->where('online_order_request_id', $first->id)->sole();
+        $snapshot = json_decode($version->snapshot, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('BOB', $snapshot['currency']);
+        $this->assertSame('0.00', $snapshot['discount_total']);
+        $this->assertSame('24', (string) ((float) $snapshot['total']));
+        $this->assertSame('12', (string) ((float) $snapshot['items'][0]['unit_price']));
+        $data['idempotency_key'] = (string) Str::uuid();
+        $data['items'][0]['quantity'] = 1;
+        $this->postJson(route('storefront.preparation.store'), $data)->assertOk();
+        $this->assertSame('preparation_invalidated', $first->fresh()->status);
+        $this->assertSame($version->snapshot, DB::table('online_commercial_versions')->where('id', $version->id)->value('snapshot'));
+        $this->assertSame(2, DB::table('online_commercial_versions')->count());
+        foreach (['update', 'delete'] as $operation) {
+            try {
+                $query = DB::table('online_commercial_versions')->where('id', $version->id);
+                $operation === 'update' ? $query->update(['snapshot_hash' => str_repeat('0', 64)]) : $query->delete();
+                $this->fail('La evidencia comercial no debe modificarse ni eliminarse.');
+            } catch (\Illuminate\Database\QueryException) {
+                $this->assertDatabaseHas('online_commercial_versions', ['id' => $version->id, 'snapshot_hash' => $version->snapshot_hash]);
+            }
+        }
+    }
+
+    public function test_changed_commercial_evidence_blocks_financial_preparation(): void
+    {
+        config()->set('storefront.delivery_payment_preparation_enabled', true);
+        $this->openCash();
+        $this->postJson(route('storefront.preparation.store'), $this->input())->assertOk();
+        $preparation = OnlineOrderRequest::query()->sole();
+        $preparation->items()->first()->update(['product_name' => 'Producto alterado']);
+        try {
+            app(OnlinePaymentPreparationService::class)->assertUsable($this->company, $this->branch, $preparation);
+            $this->fail('Una version comercial alterada debe rechazarse.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('preparation', $exception->errors());
+        }
+        $this->assertSame('preparation_invalidated', $preparation->fresh()->status);
+        $this->assertDatabaseCount('dynamic_qr_intents', 0);
     }
 
     public function test_flag_is_off_and_pickup_remains_available(): void
@@ -279,9 +329,27 @@ class OnlinePaymentPreparationTest extends TestCase
     public function test_unconfigured_origin_fails_without_creating_a_preparation(): void
     {
         config()->set('storefront.delivery_payment_preparation_enabled', true);
+        $data = $this->input();
         config()->set('storefront.delivery.branches', []);
-        $this->postJson(route('storefront.preparation.store'), $this->input())->assertUnprocessable()->assertJsonValidationErrors('location_confirmed');
+        $this->postJson(route('storefront.preparation.store'), $data)->assertUnprocessable()->assertJsonValidationErrors('location_confirmed');
         $this->assertDatabaseCount('online_order_requests', 0);
+    }
+
+    public function test_paid_quote_expiry_blocks_pos_creation(): void
+    {
+        config(['storefront.delivery_payment_preparation_enabled' => true, 'storefront.online_dynamic_qr_enabled' => true]);
+        $this->openCash();
+        app()->instance(\App\Services\DeliveryRouteService::class, new class extends \App\Services\DeliveryRouteService {
+            public function distanceMetres(string $originLat, string $originLon, string $lat, string $lon): float { return 2500; }
+        });
+        $data = $this->input();
+        $data['latitude'] = -17.40;
+        $data['quote_token'] = app(\App\Services\DeliveryQuoteService::class)->create($this->branch, $data['latitude'], $data['longitude'])['token'];
+        $this->postJson(route('storefront.preparation.store'), $data)->assertOk()->assertJsonPath('total', '36.00');
+        $this->travel(11)->minutes();
+        $this->postJson(route('storefront.preparation.order'), ['idempotency_key' => $data['idempotency_key']])->assertUnprocessable();
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('dynamic_qr_intents', 0);
     }
 
     public function test_closing_the_associated_cash_session_invalidates_an_existing_preparation(): void
@@ -353,6 +421,7 @@ class OnlinePaymentPreparationTest extends TestCase
         $otherBranch = Branch::factory()->for($this->company)->create();
         config()->set('storefront.default.branch_id', $otherBranch->id);
         config()->set('storefront.delivery.branches.'.$this->company->id.':'.$otherBranch->id, ['latitude' => -17.3769946, 'longitude' => -66.1771762, 'free_radius_m' => 800]);
+        $data['quote_token'] = app(\App\Services\DeliveryQuoteService::class)->create($otherBranch, $data['latitude'], $data['longitude'])['token'];
         $this->postJson(route('storefront.preparation.store'), array_replace($data, ['idempotency_key' => (string) Str::uuid()]))
             ->assertUnprocessable()->assertJsonValidationErrors('cash_session');
         $this->postJson(route('storefront.preparation.resolve'), ['idempotency_key' => $data['idempotency_key']])->assertOk()->assertJsonPath('created', false);
@@ -552,6 +621,10 @@ class OnlinePaymentPreparationTest extends TestCase
         $this->assertDatabaseCount('print_attempts', 0);
         $this->assertSame(0, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
         $this->postJson(route('storefront.preparation.cancel'), ['idempotency_key' => $input['idempotency_key']])->assertStatus(409);
+        $this->assertSame('preparation_invalidated', $request->fresh()->status);
+        $this->postJson(route('storefront.preparation.order'), ['idempotency_key' => $input['idempotency_key']])->assertUnprocessable();
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('inventory_reservations', 1);
     }
 
     public function test_order_endpoint_is_disabled_by_default_and_checks_the_original_cash(): void
@@ -618,6 +691,7 @@ class OnlinePaymentPreparationTest extends TestCase
         $otherBranch = Branch::factory()->for($otherCompany)->create();
         config()->set('storefront.default', ['company_id' => $otherCompany->id, 'branch_id' => $otherBranch->id]);
         config()->set('storefront.delivery.branches', [$otherCompany->id.':'.$otherBranch->id => ['latitude' => -17.3769946, 'longitude' => -66.1771762, 'free_radius_m' => 800]]);
+        $data['quote_token'] = app(\App\Services\DeliveryQuoteService::class)->create($otherBranch, $data['latitude'], $data['longitude'])['token'];
         $this->postJson(route('storefront.preparation.resolve'), ['idempotency_key' => $data['idempotency_key']])->assertOk()->assertJsonPath('created', false);
         $data['idempotency_key'] = (string) Str::uuid();
         $this->postJson(route('storefront.preparation.store'), $data)->assertUnprocessable()->assertJsonValidationErrors('cash_session');

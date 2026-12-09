@@ -159,7 +159,7 @@ class PromotionsTest extends TestCase
         $order = app(CreateTakeawayOrderAction::class)->execute($company, $branch, $owner);
 
         $this->actingInContext($owner, $company, $branch)->get(route('orders.show', $order->ulid))
-            ->assertOk()->assertDontSee('2x1 CHOP DE CERVEZA')->assertDontSee('data-pos-category="promotions"', false);
+            ->assertOk()->assertDontSee('2x1 CHOP DE CERVEZA')->assertDontSee('data-pos-category="special:promotions"', false);
 
         [$otherCompany, $otherBranch, $otherOwner] = $this->context();
         $otherOrder = app(CreateTakeawayOrderAction::class)->execute($otherCompany, $otherBranch, $otherOwner);
@@ -177,7 +177,7 @@ class PromotionsTest extends TestCase
 
         $this->actingInContext($owner, $company, $branch)->get(route('orders.show', $order->ulid))
             ->assertOk()
-            ->assertSee('data-pos-category="promotions"', false)
+            ->assertSee('data-pos-category="special:promotions"', false)
             ->assertSee('Promociones')
             ->assertSee('2x1 COPA DE VINO TINTO')
             ->assertSee('Disponibles: 2')

@@ -10,6 +10,7 @@ use App\Actions\OpenTableOrderAction;
 use App\Actions\SaveToppingAction;
 use App\Actions\StartKitchenItemAction;
 use App\Actions\UpdateConfiguredPizzaAction;
+use App\Actions\UpdateOrderItemQuantityAction;
 use App\Actions\UpdateRecipeAction;
 use App\Enums\InventoryMovementType;
 use App\Enums\InventoryReservationStatus;
@@ -58,6 +59,75 @@ class ToppingSalesFlowTest extends TestCase
         $this->assertSame('75.00', $item->line_total);
         $this->assertTrue($item->modifiers->isEmpty());
         $this->assertArrayNotHasKey('toppings', $item->configuration_snapshot);
+    }
+
+    public function test_quantity_only_action_rejects_a_catalog_topping_without_changing_the_line(): void
+    {
+        $f = $this->fixture();
+        [$inventoryItem] = $this->toppingInventory($f, 'Tocino', '100.000');
+        $topping = $this->topping($f, 'Tocino', '5.00', $inventoryItem, '20.000');
+        $item = $this->add($f, [$f['a']], [$topping]);
+
+        try {
+            app(UpdateOrderItemQuantityAction::class)->execute($item, '3', $f['owner'], OrderType::DineIn);
+            $this->fail('La ruta de cantidad no debe tratar el topping como modificador ordinario.');
+        } catch (DomainException $exception) {
+            $this->assertStringContainsString('modificador elegido no está disponible', $exception->getMessage());
+        }
+        $this->assertSame('1.000', $item->fresh()->quantity);
+        $this->assertReservation($item, $inventoryItem, '20.000');
+        $this->assertSame($topping->id, $item->fresh()->modifiers->sole()->modifier_option_id);
+    }
+
+    public function test_configured_edit_changes_only_selected_pizza_and_preserves_topping_and_reservations(): void
+    {
+        $f = $this->fixture();
+        [$inventoryItem] = $this->toppingInventory($f, 'Tocino', '100.000');
+        $topping = $this->topping($f, 'Tocino', '5.00', $inventoryItem, '20.000');
+        $item = $this->add($f, [$f['a'], $f['b']], [$topping]);
+        $other = $this->add($f, [$f['c']]);
+        $session = $this->actingAs($f['owner'])->withSession(['active_company_id' => $f['company']->id, 'active_branch_id' => $f['branch']->id]);
+        $session->get(route('orders.show', $f['order']->ulid))->assertOk()->assertSee('Modificar pizza')->assertSee('data-edit-pizza', false);
+        $payload = ['sections' => [['variant' => $f['a']->ulid], ['variant' => $f['b']->ulid]], 'toppings' => [$topping->ulid], 'fulfillment_type' => OrderType::DineIn->value, 'notes' => 'Sin cortar'];
+
+        $session->put(route('orders.items.update', [$f['order']->ulid, $item->ulid]), $payload + ['quantity' => '3'])
+            ->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success', 'Ítem actualizado.');
+        $this->assertSame('3.000', $item->fresh()->quantity);
+        $this->assertSame('255.00', $item->fresh()->line_total);
+        $this->assertSame($topping->id, $item->fresh()->modifiers->sole()->modifier_option_id);
+        $this->assertReservation($item, $inventoryItem, '60.000');
+        $this->assertSame('1.000', $other->fresh()->quantity);
+        $this->assertSame('82.00', $other->fresh()->line_total);
+
+        $session->put(route('orders.items.update', [$f['order']->ulid, $item->ulid]), $payload + ['quantity' => '2'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('2.000', $item->fresh()->quantity);
+        $this->assertReservation($item, $inventoryItem, '40.000');
+        $session->putJson(route('orders.items.update', [$f['order']->ulid, $item->ulid]), $payload + ['quantity' => '0'])->assertUnprocessable();
+        $this->assertSame('2.000', $item->fresh()->quantity);
+        $session->putJson(route('orders.items.update', [$f['order']->ulid, $item->ulid]), $payload + ['quantity' => '-1'])->assertUnprocessable();
+        $this->assertReservation($item, $inventoryItem, '40.000');
+        $session->put(route('orders.items.update', [$f['order']->ulid, $item->ulid]), $payload + ['quantity' => '6'])->assertRedirect()->assertSessionHasErrors('item');
+        $this->assertSame('2.000', $item->fresh()->quantity);
+        $this->assertReservation($item, $inventoryItem, '40.000');
+    }
+
+    public function test_configured_edit_supports_one_to_four_flavors_and_preserves_topping(): void
+    {
+        $f = $this->fixture();
+        $topping = $this->topping($f, 'Extra', '5.00');
+        $item = $this->add($f, [$f['a']], [$topping]);
+        $session = $this->actingAs($f['owner'])->withSession(['active_company_id' => $f['company']->id, 'active_branch_id' => $f['branch']->id]);
+        $keys = [];
+        foreach (['a' => '80.00', 'b' => '85.00', 'c' => '87.00', 'd' => '90.00'] as $key => $expectedPrice) {
+            $keys[] = $key;
+            $session->put(route('orders.items.update', [$f['order']->ulid, $item->ulid]), [
+                'sections' => array_map(fn ($flavor) => ['variant' => $f[$flavor]->ulid], $keys),
+                'toppings' => [$topping->ulid], 'quantity' => '1', 'fulfillment_type' => OrderType::DineIn->value,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame($expectedPrice, $item->fresh()->unit_price);
+            $this->assertCount(count($keys), $item->fresh()->sections);
+            $this->assertSame($topping->id, $item->fresh()->modifiers->sole()->modifier_option_id);
+        }
     }
 
     public function test_one_and_multiple_toppings_use_server_prices_and_price_only_topping_creates_no_inventory(): void
@@ -133,7 +203,60 @@ class ToppingSalesFlowTest extends TestCase
 
         $this->assertSame('81.00', $f['order']->items()->firstOrFail()->unit_price);
         $session->get(route('orders.show', $f['order']->ulid))
-            ->assertOk()->assertSee('Guardar cambios')->assertSee('Extra queso');
+            ->assertOk()->assertSee('Modificar pizza')->assertSee('Extra queso');
+    }
+
+    public function test_pos_can_add_multiple_identical_configured_pizzas_in_one_line(): void
+    {
+        $f = $this->fixture();
+        [$inventoryItem] = $this->toppingInventory($f, 'Tocino', '100.000');
+        $topping = $this->topping($f, 'Tocino', '5.00', $inventoryItem, '20.000');
+        $session = $this->actingAs($f['owner'])->withSession([
+            'active_company_id' => $f['company']->id,
+            'active_branch_id' => $f['branch']->id,
+        ]);
+
+        $session->get(route('orders.show', $f['order']->ulid))->assertOk()
+            ->assertSee('data-pizza-composer', false)->assertSee('id="pizza-quantity"', false)
+            ->assertSee('data-pizza-topping-search', false)
+            ->assertSee('data-pizza-selected-toppings', false)->assertSee('data-pizza-flavors', false)
+            ->assertSee('data-split="2"', false)->assertSee('data-split="3"', false)
+            ->assertSee('data-split="4"', false)->assertSee('data-pizza-summary-quantity', false);
+        $session->post(route('orders.items.store', $f['order']->ulid), [
+            'sections' => [['variant' => $f['a']->ulid], ['variant' => $f['b']->ulid]],
+            'quantity' => '3',
+            'fulfillment_type' => OrderType::DineIn->value,
+            'toppings' => [$topping->ulid],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $f['order']->items()->count());
+        $item = $f['order']->items()->firstOrFail();
+        $this->assertSame('3.000', $item->quantity);
+        $this->assertSame('85.00', $item->unit_price);
+        $this->assertSame('255.00', $item->line_total);
+        $this->assertReservation($item, $inventoryItem, '60.000');
+    }
+
+    public function test_one_two_and_five_configured_pizzas_keep_one_line_and_scale_reservations(): void
+    {
+        foreach ([1, 2, 5] as $quantity) {
+            $f = $this->fixture();
+            [$inventoryItem] = $this->toppingInventory($f, 'Tocino', '100.000');
+            $topping = $this->topping($f, 'Tocino', '5.00', $inventoryItem, '20.000');
+            $this->actingAs($f['owner'])->withSession([
+                'active_company_id' => $f['company']->id,
+                'active_branch_id' => $f['branch']->id,
+            ])->post(route('orders.items.store', $f['order']->ulid), [
+                'sections' => [['variant' => $f['a']->ulid], ['variant' => $f['b']->ulid]],
+                'quantity' => (string) $quantity,
+                'fulfillment_type' => OrderType::DineIn->value,
+                'toppings' => [$topping->ulid],
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame(1, $f['order']->items()->count());
+            $item = $f['order']->items()->firstOrFail();
+            $this->assertSame(number_format(85 * $quantity, 2, '.', ''), $item->line_total);
+            $this->assertReservation($item, $inventoryItem, number_format(20 * $quantity, 3, '.', ''));
+        }
     }
 
     public function test_draft_edit_can_select_and_remove_topping_without_leaving_reserved_stock(): void

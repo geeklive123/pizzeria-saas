@@ -7,10 +7,12 @@ use App\Actions\ConvertOnlineOrderRequestAction;
 use App\Actions\ResolveOnlineQrDispositionAction;
 use App\Enums\CashSessionStatus;
 use App\Enums\DynamicQrStatus;
+use App\Enums\DynamicQrGenerationPhase;
 use App\Enums\MembershipRole;
 use App\Models\CashSession;
 use App\Models\DynamicQrIntent;
 use App\Models\OnlineOrderRequest;
+use App\Models\Membership;
 use App\Models\Order;
 use App\Models\User;
 use App\Support\CompanyContext;
@@ -20,6 +22,7 @@ use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -65,6 +68,19 @@ class OnlineOrderRequestController extends Controller
             ->where('branch_id', $order->branch_id)->where('order_id', $order->pos_order_id)->find($operation->dynamic_qr_intent_id) : null;
 
         $canResolve = in_array(app(CompanyContext::class)->membership()->role, [MembershipRole::Owner, MembershipRole::Admin], true);
+        $legacyClassifications = $canResolve && $order->checkout_guard_id === null && Schema::hasTable('online_legacy_classifications')
+            ? DB::table('online_legacy_classifications')->where('online_order_request_id', $order->id)
+                ->where('company_id', $order->company_id)->where('branch_id', $order->branch_id)->orderBy('id')->get() : collect();
+        foreach ($legacyClassifications as $classification) {
+            $classification->evidence = Crypt::decryptString($classification->evidence);
+        }
+        $unissuedResolution = $canResolve && $order->checkout_guard_id === null && Schema::hasTable('online_unissued_resolutions')
+            ? DB::table('online_unissued_resolutions')->where('online_order_request_id', $order->id)
+                ->where('company_id', $order->company_id)->where('branch_id', $order->branch_id)->first() : null;
+        if ($unissuedResolution) {
+            $unissuedResolution->evidence = Crypt::decryptString($unissuedResolution->evidence);
+            $unissuedResolution->technical_evidence = json_decode(Crypt::decryptString($unissuedResolution->technical_evidence), true, flags: JSON_THROW_ON_ERROR);
+        }
         $resolution = $canResolve && $bankIntent && Schema::hasTable('online_qr_resolutions') ? DB::table('online_qr_resolutions')->where('dynamic_qr_intent_id', $bankIntent->id)->first() : null;
         if ($resolution) {
             $resolution->reason = Crypt::decryptString($resolution->reason);
@@ -92,7 +108,7 @@ class OnlineOrderRequestController extends Controller
         }
         $reservations = $canResolve && $order->posOrder ? $order->posOrder->reservations()->with('inventoryItem')->get() : collect();
 
-        return view('online-orders.show', ['canResolve' => $canResolve, 'resolution' => $resolution, 'disposition' => $disposition, 'inventoryOutcome' => $inventoryOutcome, 'inventoryOutcomeAvailable' => Schema::hasTable('online_qr_inventory_outcomes'), 'dispositionsAvailable' => $dispositionsAvailable, 'reservations' => $reservations, 'order' => $order, 'bankIntent' => $bankIntent, 'whatsapp' => 'https://wa.me/'.$phone.'?text='.rawurlencode($message)]);
+        return view('online-orders.show', ['canResolve' => $canResolve, 'legacyClassifications' => $legacyClassifications, 'unissuedResolution' => $unissuedResolution, 'resolution' => $resolution, 'disposition' => $disposition, 'inventoryOutcome' => $inventoryOutcome, 'inventoryOutcomeAvailable' => Schema::hasTable('online_qr_inventory_outcomes'), 'dispositionsAvailable' => $dispositionsAvailable, 'reservations' => $reservations, 'order' => $order, 'bankIntent' => $bankIntent, 'whatsapp' => 'https://wa.me/'.$phone.'?text='.rawurlencode($message)]);
     }
 
     public function confirmQrDelivery(Request $request, string $id, ConfirmOnlineQrDeliveryAction $action): RedirectResponse
@@ -186,6 +202,109 @@ class OnlineOrderRequestController extends Controller
             : 'Esta solicitud ya fue atendida. Se conserva el estado actual.');
     }
 
+    public function classifyLegacy(Request $request, string $id): RedirectResponse
+    {
+        $data = $request->validate([
+            'classification' => ['required', Rule::in(['investigate', 'no_bank_evidence', 'payment_evidence'])],
+            'evidence' => ['required', 'string', 'min:10', 'max:2000'],
+        ]);
+        if (mb_strlen(trim($data['evidence'])) < 10) {
+            throw ValidationException::withMessages(['evidence' => 'Se requiere evidencia verificable.']);
+        }
+        DB::transaction(function () use ($id, $request, $data): void {
+            $order = $this->order($id, true);
+            Gate::authorize('view', $order);
+            $membership = Membership::query()->where('company_id', $order->company_id)->where('user_id', $request->user()->id)
+                ->where('is_active', true)->lockForUpdate()->first();
+            abort_unless($membership && in_array($membership->role, [MembershipRole::Owner, MembershipRole::Admin], true), 403);
+            if ($order->checkout_guard_id !== null) {
+                throw ValidationException::withMessages(['classification' => 'La solicitud no es historica sin identidad.']);
+            }
+            $last = DB::table('online_legacy_classifications')->where('online_order_request_id', $order->id)
+                ->where('company_id', $order->company_id)->where('branch_id', $order->branch_id)->latest('id')->first();
+            if ($last && (int) $last->reviewed_by === (int) $request->user()->id
+                && $last->classification === $data['classification'] && Crypt::decryptString($last->evidence) === trim($data['evidence'])) {
+                return;
+            }
+            DB::table('online_legacy_classifications')->insert([
+                'online_order_request_id' => $order->id, 'company_id' => $order->company_id, 'branch_id' => $order->branch_id,
+                'reviewed_by' => $request->user()->id, 'classification' => $data['classification'],
+                'evidence' => Crypt::encryptString(trim($data['evidence'])), 'created_at' => now(),
+            ]);
+        }, 3);
+
+        return redirect()->route('online-orders.show', $id)->with('online_order_notice', 'Clasificación documentada. La obligación bancaria y sus vínculos conservan su estado.');
+    }
+
+    public function resolveLegacyUnissued(Request $request, string $id): RedirectResponse
+    {
+        abort_unless(in_array(app(CompanyContext::class)->membership()->role, [MembershipRole::Owner, MembershipRole::Admin], true), 403);
+        abort_unless(Schema::hasTable('online_unissued_resolutions'), 503);
+        $data = $request->validate(['evidence' => ['required', 'string', 'min:10', 'max:2000'], 'confirmed' => ['accepted']]);
+        $evidence = trim($data['evidence']);
+        if (mb_strlen($evidence) < 10) {
+            throw ValidationException::withMessages(['evidence' => 'Se requiere evidencia verificable.']);
+        }
+        $online = $this->order($id);
+        Gate::authorize('view', $online);
+        $operation = DB::table('online_qr_operations')->where('online_order_request_id', $online->id)
+            ->where('company_id', $online->company_id)->where('branch_id', $online->branch_id)->first();
+        if (! $operation || ! $operation->dynamic_qr_intent_id || ! $operation->pos_order_id || ! $operation->cash_session_id) {
+            throw ValidationException::withMessages(['evidence' => 'La operación histórica requiere revisión.']);
+        }
+        $lock = Cache::lock('baneco:intent:'.$operation->dynamic_qr_intent_id, 120);
+        if (! $lock->get()) {
+            throw ValidationException::withMessages(['evidence' => 'Hay una operación bancaria en curso.']);
+        }
+        try {
+            DB::transaction(function () use ($request, $online, $operation, $evidence): void {
+                $cash = CashSession::query()->lockForUpdate()->findOrFail($operation->cash_session_id);
+                $pos = Order::query()->lockForUpdate()->findOrFail($operation->pos_order_id);
+                $intent = DynamicQrIntent::query()->lockForUpdate()->findOrFail($operation->dynamic_qr_intent_id);
+                $op = DB::table('online_qr_operations')->where('id', $operation->id)->lockForUpdate()->first();
+                $online = $this->order((string) $online->id, true);
+                $membership = Membership::query()->where('company_id', $online->company_id)->where('user_id', $request->user()->id)
+                    ->where('is_active', true)->lockForUpdate()->first();
+                abort_unless($membership && in_array($membership->role, [MembershipRole::Owner, MembershipRole::Admin], true), 403);
+                if (! $op || $online->checkout_guard_id !== null || (int) $op->online_order_request_id !== (int) $online->id
+                    || (int) $op->company_id !== (int) $online->company_id || (int) $op->branch_id !== (int) $online->branch_id
+                    || (int) $op->dynamic_qr_intent_id !== (int) $intent->id || (int) $op->pos_order_id !== (int) $pos->id
+                    || (int) $online->pos_order_id !== (int) $pos->id || (int) $op->cash_session_id !== (int) $cash->id
+                    || (int) $pos->company_id !== (int) $online->company_id || (int) $pos->branch_id !== (int) $online->branch_id
+                    || (int) $cash->company_id !== (int) $online->company_id || (int) $cash->branch_id !== (int) $online->branch_id
+                    || (int) $intent->company_id !== (int) $online->company_id || (int) $intent->branch_id !== (int) $online->branch_id
+                    || (int) $intent->order_id !== (int) $pos->id || (int) $intent->cash_session_id !== (int) $cash->id
+                    || ! in_array($intent->status, [DynamicQrStatus::Failed, DynamicQrStatus::Cancelled], true) || $intent->generation_phase !== DynamicQrGenerationPhase::ErrorConfirmed->value
+                    || ! $intent->issue_code || $intent->bank_qr_id !== null || $intent->qr_image !== null || $intent->bank_status !== null || $intent->payment_id !== null || $intent->confirmed_at !== null
+                    || $intent->active_checkout_guard_id !== null || $intent->last_checked_at !== null || $intent->reconciliation_data !== null
+                    || DB::table('bank_qr_observations')->where('dynamic_qr_intent_id', $intent->id)->exists()
+                    || $pos->payments()->exists() || ! BigDecimal::of($online->total)->isEqualTo($intent->amount)) {
+                    throw ValidationException::withMessages(['evidence' => 'No hay evidencia técnica suficiente de que el QR no fue enviado.']);
+                }
+                $existing = DB::table('online_unissued_resolutions')->where('dynamic_qr_intent_id', $intent->id)->first();
+                if ($existing) {
+                    if ((int) $existing->online_order_request_id === (int) $online->id && Crypt::decryptString($existing->evidence) === $evidence) {
+                        return;
+                    }
+                    throw ValidationException::withMessages(['evidence' => 'Ya existe otra resolución para esta operación.']);
+                }
+                DB::table('online_unissued_resolutions')->insert([
+                    'online_order_request_id' => $online->id, 'company_id' => $online->company_id, 'branch_id' => $online->branch_id,
+                    'dynamic_qr_intent_id' => $intent->id, 'resolved_by' => $request->user()->id,
+                    'evidence' => Crypt::encryptString($evidence),
+                    'technical_evidence' => Crypt::encryptString(json_encode(['status' => $intent->status->value,
+                        'generation_phase' => $intent->generation_phase, 'issue_code' => $intent->issue_code,
+                        'bank_qr_id' => null, 'payment_id' => null], JSON_THROW_ON_ERROR)),
+                    'resolved_at' => now(),
+                ]);
+            }, 3);
+        } finally {
+            $lock->release();
+        }
+
+        return redirect()->route('online-orders.show', $id)->with('online_order_notice', 'Emisión no realizada documentada. La reserva y la orden requieren revisión operativa.');
+    }
+
     public function resolveClosedPayment(Request $request, string $id): RedirectResponse
     {
         abort_unless(in_array(app(CompanyContext::class)->membership()->role, [MembershipRole::Owner, MembershipRole::Admin], true), 403);
@@ -195,6 +314,9 @@ class OnlineOrderRequestController extends Controller
             'evidence' => ['required', 'string', 'min:10', 'max:2000'],
             'confirmed' => ['accepted'],
         ]);
+        if (mb_strlen(trim($data['reason'])) < 10 || mb_strlen(trim($data['evidence'])) < 10) {
+            throw ValidationException::withMessages(['evidence' => 'Se requiere evidencia y motivo verificables.']);
+        }
         $online = $this->order($id);
         Gate::authorize('view', $online);
         $operation = DB::table('online_qr_operations')->where('online_order_request_id', $online->id)
@@ -208,6 +330,9 @@ class OnlineOrderRequestController extends Controller
             $intent = DynamicQrIntent::query()->lockForUpdate()->findOrFail($operation->dynamic_qr_intent_id);
             $operation = DB::table('online_qr_operations')->where('id', $operation->id)->lockForUpdate()->first();
             $online = $this->order((string) $online->id, true);
+            $membership = Membership::query()->where('company_id', $online->company_id)->where('user_id', $request->user()->id)
+                ->where('is_active', true)->lockForUpdate()->first();
+            abort_unless($membership && in_array($membership->role, [MembershipRole::Owner, MembershipRole::Admin], true), 403);
             $evidence = $intent->reconciliation_data ?? [];
             if ($cash->status !== CashSessionStatus::Closed || $intent->status !== DynamicQrStatus::ReconciliationRequired
                 || $intent->bank_status !== '1' || $intent->payment_id !== null
@@ -220,7 +345,13 @@ class OnlineOrderRequestController extends Controller
                 || ! BigDecimal::of($online->total)->isEqualTo($intent->amount)) {
                 throw ValidationException::withMessages(['resolution' => 'La incidencia no corresponde a un pago confirmado de esta caja cerrada.']);
             }
-            if (DB::table('online_qr_resolutions')->where('dynamic_qr_intent_id', $intent->id)->exists()) {
+            $existing = DB::table('online_qr_resolutions')->where('dynamic_qr_intent_id', $intent->id)->first();
+            if ($existing && $existing->resolution === $data['resolution']
+                && Crypt::decryptString($existing->reason) === trim($data['reason'])
+                && Crypt::decryptString($existing->evidence) === trim($data['evidence'])) {
+                return;
+            }
+            if ($existing) {
                 throw ValidationException::withMessages(['resolution' => 'Esta incidencia ya tiene una resolución registrada.']);
             }
             if (Schema::hasTable('online_qr_dispositions') && DB::table('online_qr_dispositions')->where('dynamic_qr_intent_id', $intent->id)->exists()) {

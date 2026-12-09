@@ -13,6 +13,7 @@ use App\Actions\UpdateRecipeAction;
 use App\Enums\InventoryBatchStatus;
 use App\Enums\InventoryMovementType;
 use App\Enums\InventoryStockStatus;
+use App\Enums\MembershipRole;
 use App\Enums\ProductType;
 use App\Enums\PurchaseStatus;
 use App\Enums\UnitType;
@@ -64,9 +65,134 @@ class SmartInventoryTest extends TestCase
             ->assertSee('Stock vencido')
             ->assertSee('Reservado')
             ->assertSee('Disponible')
-            ->assertSee('Stock mínimo')
+            ->assertDontSee('Stock mínimo')
             ->assertSee('Retirar vencido')
             ->assertSee('Movimientos recientes');
+    }
+
+    public function test_detail_search_finds_older_movements_and_respects_branch_and_type(): void
+    {
+        [$company, $branch, $item, $owner] = $this->context();
+        $otherBranch = Branch::factory()->for($company)->create();
+        $base = ['company_id' => $company->id, 'inventory_item_id' => $item->id, 'created_by' => $owner->id];
+        InventoryMovement::factory()->create($base + ['branch_id' => $branch->id, 'type' => InventoryMovementType::Waste, 'reason' => 'hallazgo antiguo', 'occurred_at' => now()->subDays(30)]);
+        InventoryMovement::factory()->count(16)->create($base + ['branch_id' => $branch->id, 'type' => InventoryMovementType::AdjustmentIn, 'reason' => 'conteo reciente']);
+        InventoryMovement::factory()->create($base + ['branch_id' => $otherBranch->id, 'type' => InventoryMovementType::Waste, 'reason' => 'hallazgo ajeno']);
+
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])
+            ->get(route('inventory.show', ['item' => $item->ulid, 'movement_search' => 'hallazgo', 'movement_type' => 'waste']))
+            ->assertOk()->assertSee('hallazgo antiguo')->assertDontSee('hallazgo ajeno')->assertDontSee('conteo reciente');
+    }
+
+    public function test_movement_panel_follows_opening_history_even_with_other_movements_or_zero_stock(): void
+    {
+        [$company, $branch, $item, $owner, $unit] = $this->context();
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id]);
+        $url = route('inventory.show', $item->ulid);
+
+        $initial = $this->get($url)->assertOk()->assertSee('Registrar stock inicial')
+            ->assertDontSee('data-select-operation="adjustment"', false)->assertDontSee('data-select-operation="waste"', false)
+            ->assertSee('id="batch-search"', false)->assertSee('id="movement-search"', false);
+        $this->assertSame(1, substr_count($initial->getContent(), 'name="operation" value="opening"'));
+
+        $this->entry($company, $branch, $item, $owner, '2.000', null);
+        $this->get($url)->assertOk()->assertSee('Registrar stock inicial')->assertDontSee('data-select-operation="adjustment"', false);
+        $this->post(route('inventory.operate', $item->ulid), [
+            'operation' => 'opening', 'quantity' => '3', 'unit_id' => $unit->id, 'unit_cost' => '2',
+        ])->assertSessionHasNoErrors();
+
+        $loaded = $this->get($url)->assertOk()->assertDontSee('Registrar stock inicial')
+            ->assertSee('data-select-operation="adjustment"', false)->assertSee('data-select-operation="waste"', false)
+            ->assertSee('value="adjustment_in"', false)->assertSee('value="adjustment_out"', false)
+            ->assertSee('id="batch-search"', false)->assertSee('id="movement-search"', false);
+        $this->assertSame(1, substr_count($loaded->getContent(), 'name="operation" value="adjustment"'));
+        $this->assertSame(1, substr_count($loaded->getContent(), 'name="operation" value="waste"'));
+
+        $this->post(route('inventory.operate', $item->ulid), [
+            'operation' => 'adjustment', 'direction' => 'adjustment_out', 'quantity' => '5', 'unit_id' => $unit->id, 'reason' => 'Conteo',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('inventory_stocks', ['inventory_item_id' => $item->id, 'branch_id' => $branch->id, 'quantity' => 0]);
+        $this->get($url)->assertOk()->assertDontSee('Registrar stock inicial')
+            ->assertSee('data-select-operation="adjustment"', false)->assertSee('data-select-operation="waste"', false);
+    }
+
+    public function test_panel_operations_validate_and_record_one_movement_each(): void
+    {
+        [$company, $branch, $item, $owner, $unit] = $this->context();
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id]);
+        $url = route('inventory.operate', $item->ulid);
+        $this->post($url, ['operation' => 'opening', 'quantity' => '10', 'unit_id' => $unit->id, 'unit_cost' => '1'])->assertSessionHasNoErrors();
+        $this->post($url, ['operation' => 'adjustment', 'direction' => 'adjustment_in', 'quantity' => '2', 'unit_id' => $unit->id, 'reason' => 'Conteo'])->assertSessionHasNoErrors();
+        $this->post($url, ['operation' => 'adjustment', 'direction' => 'adjustment_out', 'quantity' => '1', 'unit_id' => $unit->id, 'reason' => 'Conteo'])->assertSessionHasNoErrors();
+        $this->post($url, ['operation' => 'waste', 'quantity' => '3', 'unit_id' => $unit->id, 'reason' => 'Dañado'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('inventory_stocks', ['inventory_item_id' => $item->id, 'quantity' => 8]);
+        foreach (['opening', 'adjustment_in', 'adjustment_out', 'waste'] as $type) {
+            $this->assertSame(1, InventoryMovement::query()->where('inventory_item_id', $item->id)->where('type', $type)->count());
+        }
+        $this->post($url, ['operation' => 'adjustment', 'direction' => 'adjustment_in', 'quantity' => '0', 'unit_id' => $unit->id, 'reason' => 'Conteo'])->assertSessionHasErrors('quantity');
+        $this->post($url, ['operation' => 'waste', 'quantity' => '9', 'unit_id' => $unit->id, 'reason' => 'Dañado'])->assertSessionHasErrors();
+        $this->assertDatabaseHas('inventory_stocks', ['inventory_item_id' => $item->id, 'quantity' => 8]);
+    }
+
+    public function test_panel_restores_adjustment_direction_after_validation_error(): void
+    {
+        [$company, $branch, $item, $owner, $unit] = $this->context();
+        $this->open($company, $branch, $item, $unit, $owner, '10');
+        $url = route('inventory.show', $item->ulid);
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])
+            ->from($url)->followingRedirects()->post(route('inventory.operate', $item->ulid), [
+                'operation' => 'adjustment', 'direction' => 'adjustment_out', 'quantity' => '0', 'unit_id' => $unit->id, 'reason' => 'Conteo',
+            ])->assertOk()->assertSee('name="direction" value="adjustment_out" checked', false)
+            ->assertSee('Descontar del stock')->assertSee('Revisa la información')->assertDontSee('id="inventory-success-dialog"', false);
+        $this->assertDatabaseHas('inventory_stocks', ['inventory_item_id' => $item->id, 'quantity' => 10]);
+    }
+
+    public function test_success_dialog_uses_confirmed_movement_and_reloaded_stock(): void
+    {
+        [$company, $branch, $item, $owner, $unit] = $this->context();
+        $this->open($company, $branch, $item, $unit, $owner, '10');
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])
+            ->from(route('inventory.show', $item->ulid))->followingRedirects()->post(route('inventory.operate', $item->ulid), [
+                'operation' => 'adjustment', 'direction' => 'adjustment_in', 'quantity' => '2', 'unit_id' => $unit->id, 'reason' => 'Conteo',
+            ])->assertOk()->assertSee('id="inventory-success-dialog"', false)
+            ->assertSee('Movimiento registrado correctamente')->assertSee('Ajuste positivo')->assertSee('2 u')->assertSee('12 u');
+        $this->assertSame(1, InventoryMovement::query()->where('inventory_item_id', $item->id)->where('type', 'adjustment_in')->count());
+    }
+
+    public function test_json_movement_confirms_success_and_preserves_rejections(): void
+    {
+        [$company, $branch, $item, $owner, $unit] = $this->context();
+        $this->open($company, $branch, $item, $unit, $owner, '10');
+        $url = route('inventory.operate', $item->ulid);
+        $payload = ['operation' => 'adjustment', 'direction' => 'adjustment_in', 'quantity' => '2', 'unit_id' => $unit->id, 'reason' => 'Conteo'];
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])
+            ->postJson($url, $payload)->assertOk()->assertJsonPath('redirect', route('inventory.show', $item->ulid))
+            ->assertSessionHas('inventory_operation_result', fn ($result) => $result['quantity'] === '2 u' && $result['type'] === 'Ajuste positivo');
+        $this->get(route('inventory.show', $item->ulid))->assertOk()->assertSee('id="inventory-success-dialog"', false)->assertSee('12 u');
+        $this->postJson($url, array_replace($payload, ['quantity' => '0']))->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->postJson($url, array_replace($payload, ['direction' => 'adjustment_out', 'quantity' => '99']))->assertUnprocessable()->assertJsonPath('message', 'No hay suficiente stock disponible para completar la operación.');
+        $this->assertSame(1, InventoryMovement::query()->where('inventory_item_id', $item->id)->where('type', 'adjustment_in')->count());
+        $waiter = User::factory()->create();
+        Membership::factory()->for($company)->for($waiter)->create(['role' => MembershipRole::Waiter]);
+        $this->actingAs($waiter)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])
+            ->postJson($url, $payload)->assertForbidden();
+        $this->assertSame(1, InventoryMovement::query()->where('inventory_item_id', $item->id)->where('type', 'adjustment_in')->count());
+    }
+
+    public function test_json_endpoint_accepts_each_existing_movement_type_once(): void
+    {
+        [$company, $branch, $item, $owner, $unit] = $this->context();
+        $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id]);
+        $url = route('inventory.operate', $item->ulid);
+        $common = ['unit_id' => $unit->id, 'quantity' => '2'];
+        $this->postJson($url, $common + ['operation' => 'opening', 'unit_cost' => '1'])->assertOk();
+        $this->postJson($url, $common + ['operation' => 'adjustment', 'direction' => 'adjustment_in', 'reason' => 'Conteo'])->assertOk();
+        $this->postJson($url, $common + ['operation' => 'adjustment', 'direction' => 'adjustment_out', 'reason' => 'Conteo'])->assertOk();
+        $this->postJson($url, $common + ['operation' => 'waste', 'reason' => 'Dañado'])->assertOk();
+        foreach (['opening', 'adjustment_in', 'adjustment_out', 'waste'] as $type) {
+            $this->assertSame(1, InventoryMovement::query()->where('inventory_item_id', $item->id)->where('type', $type)->count());
+        }
+        $this->assertDatabaseHas('inventory_stocks', ['inventory_item_id' => $item->id, 'quantity' => 0]);
     }
 
     public function test_minimum_stock_is_configured_per_branch(): void

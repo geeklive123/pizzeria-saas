@@ -35,7 +35,7 @@
                     @foreach($category->products as $product)
                         @php($defaultVariant = $product->variants->first(fn ($variant) => $variantAvailability->get($variant->ulid)?->status !== \App\Enums\MenuAvailabilityStatus::Unavailable))
                         @php($publicDescription = \App\Support\StorefrontCatalogPresenter::description($product->description))
-                        <article class="product-card" data-product-card data-product-name="{{ $product->name }}" data-product-search="{{ $product->name }} {{ $publicDescription }}" data-product-category="{{ $category->ulid }}">
+                        <article class="product-card" data-product-card data-product-name="{{ $product->name }}" data-product-search="{{ $product->name }} {{ $publicDescription }}" data-product-category="{{ $category->ulid }}" @if(config('storefront.online_configured_pizza_enabled') && $product->type === \App\Enums\ProductType::Pizza) data-configurable="pizza" @endif>
                             <div class="product-card-top">@include('storefront.partials.product-image', ['product' => $product])<span class="product-kind">{{ \App\Support\StorefrontCatalogPresenter::kind($product->type) }}</span></div>
                             <h3>{{ $product->name }}</h3>
                             <p>{{ $publicDescription ?: 'Consulta sus detalles y disponibilidad al confirmar tu pedido.' }}</p>

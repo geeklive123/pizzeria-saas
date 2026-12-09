@@ -49,9 +49,10 @@ class DeliveryTest extends TestCase
 
     private function payload(array $extra = []): array
     {
+        $quote = app(\App\Services\DeliveryQuoteService::class)->create($this->branch, -17.3769946, -66.1771762);
         return array_replace(['idempotency_key' => (string) Str::uuid(), 'customer_name' => 'Cliente', 'customer_phone' => '70000000',
             'fulfillment' => 'delivery', 'address' => 'Calle de prueba', 'reference' => 'Portón', 'latitude' => -17.3769946,
-            'longitude' => -66.1771762, 'location_confirmed' => true, 'items' => [['variant_ulid' => $this->variant->ulid, 'quantity' => 2]]], $extra);
+            'longitude' => -66.1771762, 'location_confirmed' => true, 'quote_token' => $quote['token'], 'items' => [['variant_ulid' => $this->variant->ulid, 'quantity' => 2]]], $extra);
     }
 
     public function test_boundary_uses_full_precision_and_branch_configuration(): void
@@ -65,16 +66,10 @@ class DeliveryTest extends TestCase
 
     public function test_preview_and_persisted_coverage_use_the_same_coordinate_precision(): void
     {
-        $latitude = -17.3769946 + rad2deg(800 / 6371000);
-        $preview = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => $latitude, 'longitude' => -66.1771762])->assertOk()->json('coverage');
-        $response = $this->postJson(route('storefront.checkout.store'), $this->payload(['latitude' => $latitude]));
-        if ($preview === 'free') {
-            $response->assertOk()->assertJsonPath('delivery_coverage', 'free');
-            $this->assertSame('free', OnlineOrderRequest::query()->sole()->delivery_coverage);
-        } else {
-            $response->assertUnprocessable()->assertJsonValidationErrors('location_confirmed');
-            $this->assertDatabaseCount('online_order_requests', 0);
-        }
+        $latitude = -17.3769946 + rad2deg(799 / 6371000);
+        $preview = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => $latitude, 'longitude' => -66.1771762])->assertOk()->json();
+        $this->postJson(route('storefront.checkout.store'), $this->payload(['latitude' => $latitude, 'quote_token' => $preview['token']]))->assertOk()->assertJsonPath('delivery_coverage', 'free');
+        $this->assertSame('free', OnlineOrderRequest::query()->sole()->delivery_coverage);
     }
 
     public function test_origin_snapshot_matches_the_precision_used_for_coverage(): void
@@ -88,9 +83,11 @@ class DeliveryTest extends TestCase
 
     public function test_free_delivery_is_idempotent_and_confirmed_in_pos_without_a_payment(): void
     {
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         $payload = $this->payload(['distance_m' => 999999, 'coverage' => 'quote_required']);
         $this->postJson(route('storefront.checkout.store'), $payload)->assertOk()->assertJsonPath('delivery_coverage', 'free');
         $this->postJson(route('storefront.checkout.store'), $payload)->assertOk();
+        unset($this->defaultCookies[config('session.cookie')]);
         $request = OnlineOrderRequest::query()->sole();
         $this->assertSame('delivery', $request->fulfillment);
         $this->assertSame('not_required', $request->delivery_quote_status);
@@ -197,6 +194,18 @@ class DeliveryTest extends TestCase
         Http::fake(fn () => throw new ConnectionException('private provider detail'));
         $this->postJson(route('storefront.delivery.search'), ['query' => 'calle sin servicio'])
             ->assertStatus(503)->assertDontSee('private provider detail');
+    }
+
+    public function test_reverse_geocoding_returns_a_safe_label_and_handles_failure(): void
+    {
+        Http::fake(['*' => Http::response(['features' => [['properties' => ['street' => 'Calle Uno', 'housenumber' => '12', 'city' => 'Cochabamba']]]])]);
+        $this->postJson(route('storefront.delivery.reverse'), ['latitude' => -17.38, 'longitude' => -66.17])
+            ->assertOk()->assertJsonPath('address', 'Calle Uno, 12, Cochabamba');
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/reverse') && (float) $request['lat'] === -17.38 && (float) $request['lon'] === -66.17);
+        $this->postJson(route('storefront.delivery.reverse'), ['latitude' => 91, 'longitude' => -66.17])->assertUnprocessable();
+        Http::fake(fn () => throw new ConnectionException('secret provider failure'));
+        $this->postJson(route('storefront.delivery.reverse'), ['latitude' => -17.38, 'longitude' => -66.17])
+            ->assertStatus(503)->assertDontSee('secret provider failure');
     }
 
     public function test_address_search_enforces_a_rate_limit(): void

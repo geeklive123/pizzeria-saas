@@ -12,6 +12,38 @@ use Throwable;
 
 class BankQrObservationRecorder
 {
+    /** The caller serializes online reconciliation by company. */
+    public function hasAmbiguousTransactionId(DynamicQrIntent $intent, string $transactionId): bool
+    {
+        $this->assertInfrastructureReady();
+        $rows = DB::table('bank_qr_observations as observation')
+            ->join('dynamic_qr_intents as other', 'other.id', '=', 'observation.dynamic_qr_intent_id')
+            ->where('other.company_id', $intent->company_id)
+            ->orderBy('observation.id')->select('observation.evidence', 'other.id as intent_id')->cursor();
+        foreach ($rows as $row) {
+            $decoded = json_decode(Crypt::decryptString($row->evidence), true, flags: JSON_THROW_ON_ERROR);
+            if (! is_array($decoded) || ! is_array($decoded['payment'] ?? null)) {
+                throw new RuntimeException('La evidencia bancaria requiere revisión.');
+            }
+            $observed = $decoded['payment']['transactionId'] ?? null;
+            if ($observed !== null && ! is_string($observed)
+                && (! is_array($observed) || ! is_int($observed['length'] ?? null)
+                    || ! is_string($observed['sha256'] ?? null))) {
+                throw new RuntimeException('La identidad bancaria observada requiere revisión.');
+            }
+            $same = (is_string($observed) && $observed === $transactionId)
+                || (is_array($observed) && ($observed['length'] ?? null) === strlen($transactionId)
+                    && is_string($observed['sha256'] ?? null) && hash_equals($observed['sha256'], hash('sha256', $transactionId)));
+            $identified = (is_string($observed) && $observed !== '')
+                || (is_array($observed) && isset($observed['length'], $observed['sha256']));
+            if ($identified && ((int) $row->intent_id === (int) $intent->id ? ! $same : $same)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Called with the intent locked, inside the confirmation transaction. */
     public function record(DynamicQrIntent $intent, string $status, array $payment): void
     {

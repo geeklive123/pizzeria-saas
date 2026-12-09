@@ -2,7 +2,7 @@
 @php($product = $variant->product)
 @php($publicDescription = \App\Support\StorefrontCatalogPresenter::description($product->description))
 @php($orderable = (bool) $promotion->getAttribute('storefront_orderable'))
-<article class="promotion-card" data-product-card data-product-name="{{ $product->name }}">
+<article class="promotion-card" data-product-card data-product-name="{{ $product->name }}" @if(config('storefront.online_configured_pizza_enabled')) data-configurable="promotion" @endif>
     <div class="promotion-card-top">
         <span class="promotion-saving">Oferta vigente</span>
         @if($promotion->ends_at)

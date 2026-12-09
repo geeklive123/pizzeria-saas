@@ -11,7 +11,7 @@
         <button class="btn-secondary" type="submit">Filtrar</button>
     </form>
     <div class="hidden overflow-x-auto rounded-2xl border border-stone-200 bg-white md:block">
-        <table class="w-full text-left text-sm"><thead><tr><th class="p-3">Solicitud</th><th>Fecha</th><th>Cliente</th><th>Celular</th><th>Productos</th><th>Subtotal</th><th>Modalidad</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        <table class="w-full text-left text-sm"><thead><tr><th class="p-3">Solicitud</th><th>Fecha</th><th>Cliente</th><th>Celular</th><th>Productos</th><th>Total</th><th>Modalidad</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
         @forelse($orders as $order)
             <tr class="border-t border-stone-100"><td class="p-3">{{ $order->publicCode() }}</td><td>{{ \App\Support\UiFormatter::date($order->created_at, true) }}</td><td>{{ $order->customer_name }}</td><td>{{ $order->customer_phone }}</td><td>{{ $order->items_sum_quantity }}</td><td>Bs {{ $order->total }}</td><td>{{ $order->fulfillment === 'delivery' ? 'Delivery' : 'Recojo en local' }}</td><td>{{ ['pending_confirmation' => 'Pendiente', 'confirmed' => 'Confirmado', 'cancelled' => 'Cancelado', 'paid' => 'PAGADO', 'payment_preparation' => 'Preparación de pago', 'preparation_invalidated' => 'Preparación invalidada'][$order->status] ?? $order->status }} @if($order->delivery_quote_status === 'pending') · Por cotizar @endif @if($order->status === 'pending_confirmation' && $order->unclassified_items_count) · Requiere revisión histórica @endif</td><td><a class="link" href="{{ route('online-orders.show', $order->id) }}">Ver detalle</a></td></tr>
         @empty

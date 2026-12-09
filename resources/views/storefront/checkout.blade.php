@@ -10,7 +10,7 @@
         <div class="checkout-steps" aria-label="Progreso"><span class="done">✓ Carrito</span><i></i><span class="active" data-checkout-mode-label>2 Datos de recojo</span><i></i><span>3 Confirmación</span></div>
 
         <div class="checkout-grid">
-            <form class="checkout-form" data-checkout-form data-demo="{{ $demoMode ? 'true' : 'false' }}" data-resolve-url="{{ route('storefront.checkout.resolve') }}" data-preparation-enabled="{{ config('storefront.delivery_payment_preparation_enabled') ? 'true' : 'false' }}" data-online-qr-enabled="{{ config('storefront.online_dynamic_qr_enabled') ? 'true' : 'false' }}" data-online-order-url="{{ route('storefront.preparation.order') }}" data-online-qr-url="{{ route('storefront.preparation.qr') }}" data-cash-availability-url="{{ route('storefront.preparation.availability') }}" data-preparation-url="{{ route('storefront.preparation.store') }}" data-preparation-resolve-url="{{ route('storefront.preparation.resolve') }}" data-preparation-cancel-url="{{ route('storefront.preparation.cancel') }}" action="{{ route('storefront.checkout.store') }}" method="POST" novalidate>
+            <form class="checkout-form" data-checkout-form data-demo="{{ $demoMode ? 'true' : 'false' }}" data-resolve-url="{{ route('storefront.checkout.resolve') }}" data-preparation-enabled="{{ config('storefront.delivery_payment_preparation_enabled') ? 'true' : 'false' }}" data-online-qr-enabled="{{ config('storefront.online_dynamic_qr_enabled') ? 'true' : 'false' }}" data-online-order-url="{{ route('storefront.preparation.order') }}" data-online-qr-url="{{ route('storefront.preparation.qr') }}" data-cash-availability-url="{{ route('storefront.preparation.availability') }}" data-preparation-url="{{ route('storefront.preparation.store') }}" data-preparation-resolve-url="{{ route('storefront.preparation.resolve') }}" data-preparation-cancel-url="{{ route('storefront.preparation.cancel') }}" data-identity-recover-url="{{ route('storefront.checkout.identity.recover') }}" data-identity-recovery-available="{{ $identityRecoveryAvailable ? 'true' : 'false' }}" action="{{ route('storefront.checkout.store') }}" method="POST" novalidate>
                 @csrf
                 <section class="checkout-card">
                     <span class="form-step">Modalidad</span>
@@ -30,17 +30,17 @@
                 @if($delivery)
                 <section class="checkout-card delivery-fields" data-delivery-fields hidden
                     data-latitude="{{ $delivery['latitude'] }}" data-longitude="{{ $delivery['longitude'] }}" data-radius="{{ $delivery['free_radius_m'] }}"
-                    data-tile-url="{{ config('storefront.delivery.tile_url') }}" data-search-url="{{ route('storefront.delivery.search') }}" data-coverage-url="{{ route('storefront.delivery.coverage') }}">
+                    data-tile-url="{{ config('storefront.delivery.tile_url') }}" data-search-url="{{ route('storefront.delivery.search') }}" data-reverse-url="{{ route('storefront.delivery.reverse') }}" data-coverage-url="{{ route('storefront.delivery.coverage') }}">
                     <div class="form-section-title"><span>2</span><div><h2>Ubicación de entrega</h2><p>Busca tu dirección o selecciona el punto en el mapa.</p></div></div>
                     <label class="field"><span>Dirección</span><input name="address" type="text" autocomplete="off" maxlength="500" data-delivery-address></label>
+                    <p class="summary-note" data-delivery-address-status role="status" aria-live="polite"></p>
                     <ul class="delivery-suggestions" data-delivery-suggestions aria-label="Direcciones sugeridas"></ul>
                     <button class="text-button" type="button" data-delivery-geolocate>Usar mi ubicación actual</button>
                     <div class="delivery-map" data-delivery-map aria-label="Mapa para seleccionar el punto de entrega"></div>
                     <label class="field"><span>Referencia del domicilio</span><textarea name="reference" rows="2" maxlength="500" placeholder="Ej.: portón verde, frente a la plaza"></textarea></label>
                     <p class="delivery-status" data-delivery-status role="status" aria-live="polite">Toca el mapa o busca una dirección.</p>
-                    <p class="delivery-cost-warning" data-delivery-cost-warning hidden>Ubicación fuera de cobertura. Cambia el punto o elige recojo en local.</p>
-                    <button class="button button-primary" type="button" data-delivery-confirm disabled>Confirmar punto de entrega</button>
-                    <p class="summary-note">Distancia en línea recta. Fuera del radio gratuito puedes elegir recojo en local.</p>
+                    <p class="delivery-cost-warning" data-delivery-cost-warning hidden>Consulta el precio con el restaurante o elige recojo en local.</p>
+                    <p class="summary-note">Gratis hasta 800 m en línea recta. Fuera de esa zona calculamos el envío por calles.</p>
                 </section>
                 @endif
 
@@ -60,20 +60,39 @@
                     <div class="summary-lines js-checkout-lines"></div>
                     <div class="summary-empty js-checkout-empty"><p>No hay productos en tu comanda.</p><a href="{{ route('storefront.menu') }}">Volver al menú</a></div>
                     <div class="summary-total"><span>Subtotal de productos</span><strong><span class="js-cart-total">0</span> Bs.</strong></div>
+                    <div class="summary-total"><span>Envío</span><strong data-delivery-summary>Bs 0</strong></div>
+                    <div class="summary-total"><span>Total estimado</span><strong data-order-summary>Bs 0</strong></div>
                     <p class="summary-note">Los precios y la disponibilidad se validarán al registrar la solicitud.</p>
                     @if(config('storefront.delivery_payment_preparation_enabled'))
-                        <p class="summary-note" data-preparation-note hidden>@if(config('storefront.online_dynamic_qr_enabled')) Para delivery se preparará el pedido y se generará un QR. El pago requiere confirmación bancaria. @else Para delivery se prepararán los datos del pedido. No se generará un pago ni se confirmará la compra. @endif</p>
+                        <p class="summary-note" data-preparation-note hidden>@if(config('storefront.online_dynamic_qr_enabled')) Se preparará el pedido y se generará un QR. El pago requiere confirmación bancaria. @else Para delivery se prepararán los datos del pedido. No se generará un pago ni se confirmará la compra. @endif</p>
                     @endif
                     <div class="form-errors" data-form-errors role="alert" hidden></div>
                     <div class="form-errors" data-cash-warning role="status" aria-live="polite" hidden></div>
                     <div class="demo-confirmation" data-demo-confirmation role="status" hidden></div>
-                    <div data-online-qr hidden><p data-online-qr-status role="status" aria-live="polite"></p><img data-online-qr-image alt="QR de pago" style="max-width: 100%; width: 260px" hidden><button type="button" class="button button-primary" data-online-qr-check data-status-url="{{ route('storefront.preparation.qr.status') }}" hidden>Verificar estado del pago</button></div>
+                    <button type="button" class="button button-primary button-full" data-online-qr-reopen hidden>Ver estado del pago</button>
                     <button class="button whatsapp-button button-full" type="button" data-submit-order data-demo="{{ $demoMode ? 'true' : 'false' }}" @disabled($demoMode)>Realizar pedido</button>
                     <p class="legal-note" data-checkout-legal-note>El restaurante revisará tu solicitud. No se registra un pago ni se descuenta inventario.</p>
                 </div>
                 <div class="trust-row"><span>48h<br><small>Masa madre</small></span><span>♨<br><small>Horno artesanal</small></span><span>✓<br><small>Precio validado</small></span></div>
             </aside>
         </div>
+        <section class="payment-success" data-payment-success role="status" tabindex="-1" hidden>
+            <span class="eyebrow">Pago confirmado</span><h1>¡Gracias por tu pedido!</h1>
+            <p data-payment-order></p><p data-payment-amount></p><p data-payment-fulfillment></p>
+            <a class="button button-primary" href="{{ route('storefront.menu') }}">Volver al menú</a>
+        </section>
     </div>
 </section>
+<div class="payment-overlay" data-online-qr role="dialog" aria-modal="true" aria-labelledby="payment-title" hidden>
+    <div class="payment-modal">
+        <button type="button" class="payment-close" data-online-qr-close aria-label="Cerrar ventana de pago">×</button>
+        <span class="eyebrow">Pago seguro</span><h2 id="payment-title">Paga tu pedido</h2>
+        <p class="payment-amount" data-online-qr-amount></p>
+        <img data-online-qr-image alt="QR de pago" width="260" height="260" hidden>
+        <a class="button button-primary" data-online-qr-download download="qr-pedido.png" hidden>Descargar QR</a>
+        <p>Abre la aplicación de tu banco y escanea o carga este QR para pagar.</p>
+        <p data-online-qr-time></p><p data-online-qr-status role="status" aria-live="polite"></p>
+        <button type="button" class="text-button" data-online-qr-check data-status-url="{{ route('storefront.preparation.qr.status') }}" hidden>Verificar estado del pago</button>
+    </div>
+</div>
 @endsection

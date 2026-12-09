@@ -19,6 +19,15 @@ function setup() {
 }
 const ok = (open) => ({ ok: true, json: async () => ({ open }) });
 
+test('pickup QR requires an open cash session', async () => {
+    const ui = setup(); await tick();
+    ui.form.mode = 'pickup'; ui.form.dataset.onlineQrEnabled = 'true';
+    ui.responses.push(ok(false)); await ui.api.check();
+    assert.equal(ui.submit.disabled, true);
+    ui.responses.push(ok(true)); await ui.api.check();
+    assert.equal(ui.submit.disabled, false); assert.equal(ui.submit.textContent, 'Preparar pedido');
+});
+
 test('closed and opened cash updates delivery button and warning, while pickup remains available', async () => {
     const ui = setup(); await tick();
     ui.responses.push(ok(false)); await ui.api.check();
@@ -42,4 +51,17 @@ test('failed and stale checks cannot incorrectly enable delivery', async () => {
     ui.submit.dataset.cashBusy = 'true'; ui.submit.textContent = 'Validando pedido…';
     ui.responses.push(ok(true)); await ui.api.check(); assert.equal(ui.submit.textContent, 'Validando pedido…');
     ui.submit.dataset.cashBusy = 'false'; ui.api.render(); assert.equal(ui.submit.disabled, false);
+});
+
+test('a paid quote requires an open cash session for payment preparation', async () => {
+    const ui = setup(); await tick();
+    ui.responses.push(ok(false)); await ui.api.check();
+    assert.equal(ui.submit.disabled, true);
+    ui.form.dataset.deliveryQuoteCoverage = 'paid';
+    ui.handlers['storefront:delivery-quote']();
+    assert.equal(ui.submit.disabled, true);
+    assert.equal(ui.submit.textContent, 'Pedidos no disponibles');
+    ui.form.dataset.deliveryQuoteCoverage = '';
+    ui.handlers['storefront:delivery-quote']();
+    assert.equal(ui.submit.disabled, true);
 });

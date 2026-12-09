@@ -32,8 +32,11 @@ class ClaimPreparedDynamicQrAction
 
     public function executeOnline(DynamicQrIntent $candidate, OnlineOrderRequest $preparation): bool
     {
-        if (DB::transactionLevel() !== 0 || ! app()->runningUnitTests()) {
-            throw new DomainException('El reclamo online solo está disponible con el banco simulado.');
+        if (DB::transactionLevel() !== 0 || (! app()->runningUnitTests() && ! config('storefront.online_real_bank_enabled'))) {
+            throw new DomainException('La emisión bancaria online no está habilitada.');
+        }
+        if (! app()->runningUnitTests() && ! config('baneco.observations_enabled')) {
+            throw new DomainException('La emisión online requiere observaciones bancarias habilitadas.');
         }
         $preparation->loadMissing(['company', 'posOrder.branch']);
 

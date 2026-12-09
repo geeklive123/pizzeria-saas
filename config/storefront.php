@@ -3,16 +3,24 @@
 return [
     // Requires the additive POS-link migration; disabled until explicitly enabled.
     'online_pos_conversion_enabled' => env('STOREFRONT_ONLINE_POS_CONVERSION_ENABLED', false),
+    'online_configured_pizza_enabled' => env('STOREFRONT_ONLINE_CONFIGURED_PIZZA_ENABLED', false),
     'delivery_payment_preparation_enabled' => env('STOREFRONT_DELIVERY_PAYMENT_PREPARATION_ENABLED', false),
     // Online bank QR remains unavailable until its end-to-end flow is implemented and enabled.
     'online_dynamic_qr_enabled' => env('STOREFRONT_ONLINE_DYNAMIC_QR_ENABLED', false),
+    'online_real_bank_enabled' => env('STOREFRONT_ONLINE_REAL_BANK_ENABLED', false),
     'delivery_payment_preparation_minutes' => 15,
     'delivery' => [
+        'routing' => [
+            'provider' => env('DELIVERY_ROUTING_PROVIDER', 'geoapify'),
+            'api_key' => env('DELIVERY_ROUTING_API_KEY'),
+            'mode' => env('DELIVERY_ROUTING_MODE', 'drive'),
+        ],
         'branches' => [
             '1:1' => ['latitude' => env('DELIVERY_LATITUDE', -17.3769946), 'longitude' => env('DELIVERY_LONGITUDE', -66.1771762), 'free_radius_m' => env('DELIVERY_FREE_RADIUS_M', 800)],
         ],
         'tile_url' => env('DELIVERY_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
         'photon_url' => env('DELIVERY_PHOTON_URL', 'https://photon.komoot.io/api/'),
+        'photon_reverse_url' => env('DELIVERY_PHOTON_REVERSE_URL', 'https://photon.komoot.io/reverse'),
     ],
     /*
     |--------------------------------------------------------------------------

@@ -41,8 +41,24 @@ class StorefrontCheckoutRequest extends FormRequest
             'reference' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1', 'max:40'],
-            'items.*.variant_ulid' => ['required', 'string', 'distinct'],
+            // A legacy client may send a price, but it is never used to price the order.
+            'items.*' => ['required', 'array:variant_ulid,quantity,price,configuration,expected_unit_price'],
+            'items.*.variant_ulid' => ['required', 'string'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:20'],
+            'items.*.expected_unit_price' => ['required_with:items.*.configuration', 'string', 'regex:/^\d{1,14}(?:\.\d{1,2})?$/D'],
+            'items.*.configuration' => ['sometimes', 'array:pizzas'],
+            'items.*.configuration.pizzas' => ['required_with:items.*.configuration', 'array', 'min:1', 'max:12'],
+            'items.*.configuration.pizzas.*' => ['required', 'array:group,sections,modifiers,toppings'],
+            'items.*.configuration.pizzas.*.group' => ['nullable', 'string', 'ulid'],
+            'items.*.configuration.pizzas.*.sections' => ['required', 'array', 'min:1', 'max:4'],
+            'items.*.configuration.pizzas.*.sections.*' => ['required', 'array:variant'],
+            'items.*.configuration.pizzas.*.sections.*.variant' => ['required', 'string', 'ulid'],
+            'items.*.configuration.pizzas.*.modifiers' => ['sometimes', 'array', 'max:30'],
+            'items.*.configuration.pizzas.*.modifiers.*' => ['required', 'array:option,section_position'],
+            'items.*.configuration.pizzas.*.modifiers.*.option' => ['required', 'string', 'ulid'],
+            'items.*.configuration.pizzas.*.modifiers.*.section_position' => ['nullable', 'integer', 'min:1', 'max:4'],
+            'items.*.configuration.pizzas.*.toppings' => ['sometimes', 'array', 'max:30'],
+            'items.*.configuration.pizzas.*.toppings.*' => ['required', 'string', 'ulid'],
         ];
     }
 

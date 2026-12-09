@@ -93,5 +93,17 @@
 </aside>
 
 <div class="toast" data-toast role="status" aria-live="polite"></div>
+@if(config('storefront.online_configured_pizza_enabled'))
+    <dialog data-online-pizza-dialog data-options-url="{{ route('storefront.pizza.options') }}" data-preview-url="{{ route('storefront.pizza.preview') }}" aria-labelledby="online-pizza-title">
+        <form data-online-pizza-form>
+            <h2 id="online-pizza-title">Configurar pedido</h2>
+            <div data-online-pizza-fields></div>
+            <p data-online-pizza-error role="alert"></p>
+            <p data-online-pizza-price></p>
+            <button type="button" data-online-pizza-close>Cancelar</button>
+            <button type="submit">Agregar al carrito</button>
+        </form>
+    </dialog>
+@endif
 </body>
 </html>

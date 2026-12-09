@@ -14,6 +14,7 @@ use App\Models\OrderDeliveryCharge;
 use App\Models\User;
 use App\Services\CompanyAccessService;
 use App\Services\OnlineOrderCommercialGuard;
+use App\Services\OnlineOrderActionContext;
 use App\Services\OrderFinancialService;
 use Brick\Math\BigDecimal;
 use DomainException;
@@ -23,9 +24,13 @@ class UpdateOrderDeliveryChargeAction
 {
     public function __construct(private readonly CompanyAccessService $access, private readonly OrderFinancialService $financials) {}
 
-    public function execute(Order $order, User $user, string $amount, bool $enabled = true): void
+    public function execute(Order $order, User $user, string $amount, bool $enabled = true, ?OnlineOrderActionContext $online = null): void
     {
-        $this->access->ensure($user, $order->company, Permission::ManageOrders);
+        if ($online) {
+            $online->assertDeliveryCharge($order, $user, $amount);
+        } else {
+            $this->access->ensure($user, $order->company, Permission::ManageOrders);
+        }
         $amount = (string) BigDecimal::of($amount)->toScale(2);
 
         if (! $enabled) {

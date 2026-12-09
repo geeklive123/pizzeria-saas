@@ -1,0 +1,3697 @@
+[
+  {
+    "archivo": ".env.example",
+    "sha256": "de32e04b87b1169e6956e2695233158a0be95ff7451657a4efd18b7bec07ba87",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Actions/AddConfiguredPizzaAction.php",
+    "sha256": "0b15b3aadae8fd27244de196b88073dc68cbdeb52b221503c91f46e3419d5ff4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/AddOrderItemAction.php",
+    "sha256": "970d36ef983d24a3c29b6bb4acb1ee8ac5e91b8fc727e148bb297eaf7b0dc9e2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/AddPromotionToOrderAction.php",
+    "sha256": "b7189713821b504ed777e886941495a00c451cbb83bc3dc0a3d938217f433efe",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Actions/AddStandaloneExtraAction.php",
+    "sha256": "0ad09036160438d54a23857d0a278d271e4e77f1e027ce2dc05d3cc95ed526c4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ApplyInventoryMovementAction.php",
+    "sha256": "b09ae0e228d46f834f303a4e944bb1eae61f73b47540355e3c3816c6f9bcef59",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/BankQrDiagnosticAction.php",
+    "sha256": "d8d752240d4cf0a74385ebb3f80cc995abba0a4560ff84d5fbdd92fde6d188a1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/BuildStorefrontWhatsAppOrderAction.php",
+    "sha256": "3e1ee1dfe0400326fa9b21a24035d81f000c25698d169acd78f951707195ac05",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CancelInternalConsumptionAction.php",
+    "sha256": "c321b45ab21580e3d1ea786d7aa651f9e48f50aed319d68cdac5965f312d442a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CancelKitchenDispatchAction.php",
+    "sha256": "b2ab8597ae855841f0cdca60ce9b109da7c19114349fd83684bcb869abddf093",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CancelKitchenDispatchItemAction.php",
+    "sha256": "6f62caa4b63486cd8da42d01086a5ff7f10b8385d91bae349ad598110cfd5658",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CancelOrderAction.php",
+    "sha256": "bac465aedb41ea9410bb724190db16c4316c2d1f942eaace6eeeb58f6a40e7ee",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CancelOrderItemAction.php",
+    "sha256": "00a3a8ff5b18618551058297bee65fec1a118ba35ebacf24d71bccabdcf5a5d3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CancelPaidOrderAction.php",
+    "sha256": "d59f1803adda0fb453f23fe4e8af06f57718742565c8ce8ae73a0eadf9427014",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CancelSettledKitchenDispatchAction.php",
+    "sha256": "9379a594c2f6e0f2a3f301913142ed59c8c53e5ba57e7ebac722fa6dcaf2d3bd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ClaimPreparedDynamicQrAction.php",
+    "sha256": "ed5d22cf475ce7632b9d09d5e328859b4977185d31744fc5fad943f90566747c",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Actions/CloseCashSessionAction.php",
+    "sha256": "2f1b0b42698247bdefee6f5adaf4fc50535ea653a5f1035a2e09a80a67cb94ce",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ClosePaidOrderAction.php",
+    "sha256": "f678363cb6f77d7d7d3845b0521fafb2762c819a2755dac976ef4fea09643768",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ConfigureNaturalJuiceFlavorsAction.php",
+    "sha256": "140fc4db6f51bb44c068b8d245a4987cb0d451708fb74d4f427c64c402d80d06",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ConfirmOnlineQrDeliveryAction.php",
+    "sha256": "f7ca5f8001a4497253c7d1e788d727570470aceb521971ef477e2e4043ac0151",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ConsumeInventoryBatchesAction.php",
+    "sha256": "d453ccd7150a8d0603b061ce46e21e826a3e96f3952846b7a17f6b67fd25af36",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ConsumeInventoryReservationAction.php",
+    "sha256": "97e3f931dab1a382116721b3b48661e39979f02df2b7d95f624cc9531bb94e25",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ConvertOnlineOrderRequestAction.php",
+    "sha256": "681040f164371c43e2a91740d6b57552cf68f8d42dbc47e00bfc5067e38b32d6",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Actions/CreateInternalConsumptionAction.php",
+    "sha256": "0ccd412f8c12c2e9b17957b32f565174adeed0a00435080cb8b74c4dc1775699",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CreateInventoryBatchAction.php",
+    "sha256": "54b442471402f7f0d07b088553b0b52079e10a79635a29d238b4c0d9c8dd9b00",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CreateMembershipUserAction.php",
+    "sha256": "7da006490d131ac37ea2ac66cbe79cd1b5fedd2cae0f3609c266a83b6268ef30",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/CreateOnlineOrderRequestAction.php",
+    "sha256": "311fed5ac6fe0292ccc92b44fd42362389e3221edce5c876b55a2ace1a840218",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Actions/CreateTakeawayOrderAction.php",
+    "sha256": "f711ee3867ca3ece8516105a4238459dec930af9d9732a68f82f9eb4eb833116",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/DeliverTakeawayOrderAction.php",
+    "sha256": "9f44e47a69e17575062b131e6cab1c89985f22cb05760b1520c2fed668b11a8e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/DispatchOrderToKitchenAction.php",
+    "sha256": "1790e2519ee49193aed5054597c1c5bc86894f2ff9c9cae8788ae6007bc81d80",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/DispatchOrderToKitchenWithPrintingAction.php",
+    "sha256": "2d395fc96e45a024b88aa47b0a91aefd6cf46267985c6ed05c092d54b4ee0fbf",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/DynamicQrAction.php",
+    "sha256": "93bdd0535b80c673daea86713309c1129b809161af5849469ff8aaf99c92a197",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Actions/FinalizePerBatchTableAction.php",
+    "sha256": "fa0bddf07d584f772c37aa10ee9fd1de557e2b5e7d06fa7ce983a068ec7ec9e8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ImportMasaYManaMenuAction.php",
+    "sha256": "dad101e3ad72eb0e90fbfa98f517e177c9db1a3f216caa6c2de87bce0e0d821b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/InitializeMasaYManaBusinessAction.php",
+    "sha256": "86cc9ebbf9ce97a5f4688ce4fe9943c6106e589aa3c89eb09f9dbef9a283b239",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/InitializeStandardUnitsAction.php",
+    "sha256": "b150812eb2cf10874a6d1a19998113007c6bdee780ac4c24ce70646c7c6c052f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ManualCashMovementAction.php",
+    "sha256": "f5869b266b587cc2bbd8b57b503a38ff5abdd2a69552b8cd0c6b48b7a79cb43f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/MarkKitchenItemReadyAction.php",
+    "sha256": "1713ea9ca2fbf4393db7aa1bd2089e81c3ab7e69ec21bf4a12d29bc66bc402ab",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/MarkOrderItemServedAction.php",
+    "sha256": "dee50a89516fe28f9f55a68c045ef41caea4345c98984e514d2dbeda86236fc9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/MarkOrderReadyForPaymentAction.php",
+    "sha256": "528206d835de76dce52d75ef747eb565333d9a8cf6975537446cb55b73507379",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/NextOperationalOrderNumberAction.php",
+    "sha256": "1334100baee23f102ff9114e108c67a75e6d5e6c2e96360ab8705c005554ab6a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/NextOrderNumberAction.php",
+    "sha256": "08564aec314bb8a41e02eb17dec7ea3ad299238239a8ae428234c651c9ada2ca",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/OpenCashSessionAction.php",
+    "sha256": "75063b4905f1e1da50c202203efc95895ffc7ca981f6216f961cf4eeaed43c15",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/OpenTableOrderAction.php",
+    "sha256": "af1ce72edbd37d6dfde3893c4d8de32ffcbf10f8208fdc0479a988e4a5777880",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/OwnerCashWithdrawalAction.php",
+    "sha256": "a602ce20a899fda10c173155552c5fd690cc95d4371f03e6608ea696fe3cd207",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/PostPurchaseAction.php",
+    "sha256": "880bdef7d653cb7c55d538ddd82545e5eed779bb1c1edc3b7c4407d28c253913",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/PrintKitchenDispatchAction.php",
+    "sha256": "cc1bf0b4530a1de1769a3f0eb1a1b2d3c6bb128e807d39b3cd1f2650d8eaeff6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/PrintOrderTicketAction.php",
+    "sha256": "7e90a0f5f410d69f1b4a2e3303cef3c973bbf13842edca8df259e55eb5c0a5b9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/PrintProvisionalAccountAction.php",
+    "sha256": "f611118f59cdc5f3c4d4ead491b257213153a04140a9ac089089f119fbf5293b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/PrintTestPageAction.php",
+    "sha256": "caf9ae313e6e9c6a111383115925963ecff8bc24ded59b7aa52fdb0370918c08",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ProducePreparationAction.php",
+    "sha256": "d8a2583cbb5b559127bbf39d46b0d1be5db9add497ea92b420c0c288dcf1eef5",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ProvisionProductionOwnerAction.php",
+    "sha256": "f79c4e123c4d9fd3c3f652ae0fee91441264daab7b273f893d85d1f31beb05c4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RecordCashMovementAction.php",
+    "sha256": "413fdae2c5fbcdb5b3ce2bfe48d9c7cb62ed64854881d030cf6293712d64b1be",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RegisterExpenseAction.php",
+    "sha256": "47203df5d2a454194ac20411de2c59dfdad5c00ab336fd0cd6dbb26c52a3a228",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RegisterExpiredBatchWasteAction.php",
+    "sha256": "10f872bc5d1caf76c798005d7b602093adf977a657e6b2eb7ea5c3e4f9a3311b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RegisterInventoryAdjustmentAction.php",
+    "sha256": "7192fc013dfc64c1b03ed11d4a1028730993f6aee319f69ab1a17eab78b819b5",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RegisterMixedPaymentAction.php",
+    "sha256": "1f6b19876a37de23924f5790e3e712f758ac6f6dc7b62cc700f5c939f6caefb0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RegisterOpeningStockAction.php",
+    "sha256": "253a7213c85a8a25947679937ecfd80598222ef9d92b577234d24fe8b0857f4f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RegisterPaymentAction.php",
+    "sha256": "3b2c12c3f3fad94b613f1b56b59bee537d3d2df61fafccda502869272863d2bd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RegisterWasteAction.php",
+    "sha256": "d1c6e340a6b394d52f7575329259a909933d75d0f1e1ae795b023308e0077d48",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReleaseInventoryReservationAction.php",
+    "sha256": "c866c3cf161c44e7de646d963ce4706875b0820fc6e3677deab67b027ec2ffa0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReprintPaidOrderKitchenAction.php",
+    "sha256": "1552f47d4cf45e46aa95a006e7fc21464aae5ed47957e6fee7711f6d04a5599e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReprintPaidOrderTicketAction.php",
+    "sha256": "06a8eec1d9cad1304c14954cd6307f9995ac193f8dcf838f3fd32ab9900411f3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReserveInventoryForOrderItemAction.php",
+    "sha256": "ab6e786fd2ebcc34de81643032430f0cf9910f74769eeb7f6f0c8b295d4e9f26",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ResolveOnlineQrDispositionAction.php",
+    "sha256": "4074c9b3e8a9cdd82ab55f20c73e1232ea3e87e7520b30cbe26a10bd7f0938cd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ResolveOperationalExpenseCategoryAction.php",
+    "sha256": "8f419e5173fd8d9a1b6f4e9c0a27b0dce0ede5df60e77991a98e715c96db20d7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RestoreCancellationInventoryAction.php",
+    "sha256": "decce4878969b62a463246ecabc6404e4a8e925f11c8eeaf623d0d2c10d75b8a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RestoreCancelledKitchenDispatchAction.php",
+    "sha256": "d31d4a74c51eed6e9f34deb1b1c8bd2fd48899f09dc9ecdcdc2dd9500526aa90",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RestoreCancelledKitchenDispatchItemAction.php",
+    "sha256": "cfc4fc1af6f577e41d41190f8ac80d5030be917736b282f7a97835e170ae4e4e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RestoreCancelledPaidOrderAction.php",
+    "sha256": "2368902a30d64b4ed23f1b39c752ae1a5e7123de74e3062d7aae11f846e1bf44",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RestoreInventoryBatchesAction.php",
+    "sha256": "da172592becbe28aa102a6ac530c6c5318ed04f42830d03efacb3ae42c34f082",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/RestoreLegacyCancelledPaidOrderAction.php",
+    "sha256": "09c6a5a8500059b10dd990e3d1da424be31c3defeb3055f9fc5454620e9e7a60",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReverseExpenseAction.php",
+    "sha256": "3362e52f23ee41daab8694d860970ded6e02d938897db1b2ca2585662bf1fe5e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReverseInventoryMovementAction.php",
+    "sha256": "01ccb833fa4add4ee9f322af67d2f30b31f450051839fdd32e48ca21e8bf3572",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReversePaymentAction.php",
+    "sha256": "b3f852a00e5581e459d76109eb0497cacd65c6927407dd7ce154347ec3b8b383",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReversePreparationProductionAction.php",
+    "sha256": "c215f5371b458a939793ba6985ea82b808dc0f2e13e097993f661dcbe67a959e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/ReversePurchaseAction.php",
+    "sha256": "20f74e472093f9ce840d196dc039b33b1abeff08fd4d7a42166d2d1055248740",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveBancoEconomicoSettingAction.php",
+    "sha256": "11d069cfb10b4ec7c2a7d1baec261d9cf73b57418b2c2d2549d67af8459cae7e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveCashRegisterAction.php",
+    "sha256": "ed92a202234645e435908f81aa4db0516397cee6a388f2b38f5373d80430a6e1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveCategoryAction.php",
+    "sha256": "c15ec806c025809e104a03e872570086d7c332b7cbff718efb6b8311d66f541c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveExpenseCategoryAction.php",
+    "sha256": "d3d3ba75496c8f193c7b24c8123efdf59677f20188965bf516fa7b6b832af0aa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveIngredientAction.php",
+    "sha256": "3957397e75af58fa7a71dd0b31976310e230dc94e157027a7c282879a54ed51f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SavePreparationAction.php",
+    "sha256": "dec7d365f3d3fafdb6e28ddab7cd99e0ff58fcc5a3604b9e5540e8bd28dcffa7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveProductAction.php",
+    "sha256": "5a645d30a86c71fa0477360d3ffdd03f0c514584c249d99d8485c2fc4bd2f0c8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SavePromotionAction.php",
+    "sha256": "7ed3dff62467b67f4a0cdf8736569a9828bf22450b1283cfbd4d0626b771c725",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SavePurchaseDraftAction.php",
+    "sha256": "b6ad704712c171877671570e8b17f54b976d3641520bd5ad8e45f7c046c7ea99",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveRestaurantTableAction.php",
+    "sha256": "b3d1d4060329b981e3289fac08511680c7469076593060396431a9565178758e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveSupplierAction.php",
+    "sha256": "6e0c5c12539691ad4c198efc9b20a2a8a9bb9c09e69591e1f572ed4ed0f1b900",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveToppingAction.php",
+    "sha256": "f855c5522962d887e628189912f582efbbbd845139df9cf0a1f19f1663184074",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SaveUnitAction.php",
+    "sha256": "d187ac476db10e7dd18b15673ca0d2f0fa30e06096de503039c2d82b5c357763",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/SettleKitchenDispatchAction.php",
+    "sha256": "3ee88ed8506b6cb2ed97528924c7b5fa4bed74bb67e4eb2ee99eac999cc227c2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/StartKitchenItemAction.php",
+    "sha256": "1f17a8c5506a4c15eaccb9f6368262a5612a1bcd21e2ace6bbd431760c81d080",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/TransferOrderPaymentsToCashSessionAction.php",
+    "sha256": "15bf5f48bff24be3567192ed8f8da702a0f31a04d5db2123990eda2d0ec1ac67",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateConfiguredPizzaAction.php",
+    "sha256": "3532a0ea2b5e71155d9c30a47806a5220a299b4895f091ec27e4fa194c35c930",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateKitchenDispatchDiscountAction.php",
+    "sha256": "b33ddf9e6774184eb3264d1667296c9dc65d66f6239ce5ef18d255d2c75a402d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateMembershipUserAction.php",
+    "sha256": "2dab606979c636c4f14f09736253de8261c0ce03bf95d8a39722bedf07da20b8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateMinimumStockAction.php",
+    "sha256": "7e8bd0c6ccb9775e497ec83164f3defac088f15c99c7ee059e764b6b9daa0343",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateOrderCustomerAction.php",
+    "sha256": "12c572764335c10fde06ed8913bbace26d646fabd01aafe446dac3387846e5fb",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateOrderDeliveryChargeAction.php",
+    "sha256": "8c94469fb449de58cd7ad8769c348e5facfcbbe99695c40a77a38e3db112ff5a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateOrderItemQuantityAction.php",
+    "sha256": "fbcf880dc3f249fc0953408d20c4fc5a389b3633f7ad1cc093a98ce55bbfa96e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdatePrinterSettingsAction.php",
+    "sha256": "4003175538fe0f1a545f91748157d25ab3ee0999e4849546abe2a0d647c32830",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateRecipeAction.php",
+    "sha256": "b441bf62f2e2623348591562155301f8bf07c00b4a742e6c97de00faa733a25b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Actions/UpdateSettingsAction.php",
+    "sha256": "b9ab84a51e156a0099e67833ccfe2b7f3367967b3372514e5f3968bc02926bc8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/ConfigureBancoEconomicoCommand.php",
+    "sha256": "2b0431697dd725a053f4cd3416a66ecd13a8d34ff12ccfdda1ea0b6a01410eca",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/ConfigureNaturalJuiceFlavorsCommand.php",
+    "sha256": "1c3559a9a4a9b75dcaa82e1188fe8330a35dedd90339d3164ddcf4672fa819a2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/EnqueuePaidKitchenPrintsCommand.php",
+    "sha256": "912ae4fa000dee2ccc5f4e42d6a2d94ba7b390d027008a4e87679c5d3f0ea253",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/InitializeMasaYManaCommand.php",
+    "sha256": "667d639f4169628575e587e225518abc9d69cfd573efd3e19f387d292e34f8d1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/ProvisionPrintAgentCommand.php",
+    "sha256": "815fb6611087337a680837c627089e812c0a784ca025d1c05f6ae38fdfe4e375",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/ProvisionProductionOwnerCommand.php",
+    "sha256": "872ea8ca4cbbac7894d1db345cdd545ed5bab7bb555aa1b893ab5c8f377282cf",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/ReconcileDynamicQrCommand.php",
+    "sha256": "1422776742337e7d21d7d927d4efa3a920dbbaa76acee6171078ab302dfde5f0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/RestoreLegacyCancelledPaidOrderCommand.php",
+    "sha256": "5c2bb4096a2363085d48e729c162cbdccf2e7de90e2ac018a9fef0250d724152",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/RevokePrintAgentCommand.php",
+    "sha256": "f0b2d40f49ae520a80b4be939e6e7ceb6bb1990a639bd1aee6a94e75b13ab60a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Console/Commands/WorkPrintAgentCommand.php",
+    "sha256": "35ee9cdccb5c7a36b3262650606d024bb04c226d17431ff1ce91ba3f4649b1dc",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Contracts/AddressSearch.php",
+    "sha256": "2bc32b3ddead40e1046642611cf20b20586743a1fd9f944fcd4d1bcea73771a2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/DispatchWithPrintResult.php",
+    "sha256": "8ceae66e8ff43315d89c498c302d5a98f9b7257f62b804b1fca5d74f608b7b71",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/InventoryAvailabilityResult.php",
+    "sha256": "5034f35859bd2bc8d8da099f045651946a8fdbc4e85e8c0e98a5c02b21eff658",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/MenuAvailabilityCatalogData.php",
+    "sha256": "496f467b96570d92391a440741e2f398dcbd134bc42ac4914c8c74eda34ae5c8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/MenuAvailabilityProductData.php",
+    "sha256": "0e5106509f50314ab63eeedec7222949748a48fa778b616dde78504804b3ee96",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/MenuAvailabilityVariantData.php",
+    "sha256": "d29310da48d5459e9e4c5c80be3f770918f60678d843dd0a99e5036981d25be0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/PreparationAvailabilityResult.php",
+    "sha256": "1daf7d9fd2e4a94ef6e23a382b6a2ebea50383ca6e34d105c543d626c9f3b20b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/RecipeAvailabilityResult.php",
+    "sha256": "adb5f39907389c8862e3ce2f8e7ed492152aa614d219020b9df8efad04321d44",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/ReportDateRange.php",
+    "sha256": "7cad9cc41b20bdbe67821df9f059c1186296cfa279705273d363e43e6d4448ff",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Data/SellableAvailabilityResult.php",
+    "sha256": "95ef988dd7e01fcfabd1e7d12a3bd92d83ce219c7be73ed95cc760f1e9aad2f6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/CashClosingBalanceStatus.php",
+    "sha256": "286484a66dcac1a9dcb38b94ed4943ea185798864404723539bc9bbdfb4980c2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/CashMovementType.php",
+    "sha256": "c3ea9ba4be5aae285b9aebc36bc76b373b068eea9ad363bdd08303ea09c0a1de",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/CashSessionStatus.php",
+    "sha256": "4ddb1a3760593352b6404bb6ca9664af469a14e941c0e640a103ff74b0704c84",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/DynamicQrGenerationPhase.php",
+    "sha256": "d8057991801ba1698fcff2f91ef61ac207322cc5c1d097a53af45f43b3e14f87",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/DynamicQrStatus.php",
+    "sha256": "df40472359b618e37278931f1926dd042867bfb6de8e659bcc71e8cac99e398f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/ExpenseDocumentType.php",
+    "sha256": "015169b99ff242179f9c096a4613bb3253ac706233d3a4000856d83fce533414",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/ExpensePaymentMethod.php",
+    "sha256": "c9a6cd9ac942971687bbc7195510e66166f505f7a9d420c4cba763176c11d799",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/ExpenseStatus.php",
+    "sha256": "5c677e09aeaee26b842e4ec6b1a51340c1df9dafce1939a22f594bf8cc401092",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/InternalConsumptionReason.php",
+    "sha256": "73ca71ba50110c34a3109c8d2c8c3e8944e079e3a4015269d4d357c33512dcdc",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/InternalConsumptionStatus.php",
+    "sha256": "2fb817ba3f93dd25b404ff729e6fdd93b77599a43d4577ba2af7d36cf57dd716",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/InventoryBatchConsumptionMode.php",
+    "sha256": "489d39570b4e8903d7889bc3bb67f7ded4a8a9d64f817d6bfa71a27559761b5a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/InventoryBatchStatus.php",
+    "sha256": "f1e10faad8c0b9f70a97085989f5aedbcfc26aae7d0170182c96cf55ca27f80c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/InventoryMovementType.php",
+    "sha256": "eddad72ac105f1dd4e5c275798158eda33c345afe05fe2b5632e8253017dd6c3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/InventoryReservationStatus.php",
+    "sha256": "3d991be660183e637855f47402d60c21de7cf1ea01f2a0ec0ba0ba3dd8956a0b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/InventoryStockStatus.php",
+    "sha256": "847fb244939d50b85e0468924f96905d89ee803becf08d9b0d0c5e0d9ff7b5d6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/KitchenDispatchStatus.php",
+    "sha256": "44414760b64867a9b4708f274d728596d13f60c310a92e8ba94a717285d2263a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/LogoutReason.php",
+    "sha256": "98e1608beab17cf46a80c4ec9c5ba3719d1b75ae7897edc9ba8b134db0bc9902",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/MembershipRole.php",
+    "sha256": "554472d361c6447d9edde1c228eb0e87381ddd6a25d9fcc01b4c3f7b92ae7d31",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/MenuAvailabilityStatus.php",
+    "sha256": "4ad7465edc9b70e890b1c9fb9902c65edc4639a7fbbf9f389eda0103be913267",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/ModifierOptionType.php",
+    "sha256": "bc53f2ebf0dd9b3b48642b3adb882d521d241c9fdb743e507bcfaf76a7af44f7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/OrderCancellationScope.php",
+    "sha256": "f9f4e3d7227ca6cfbe7e205db292f08e2481f45cd52863a931a0700a2e0afea6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/OrderItemStatus.php",
+    "sha256": "8298996062df5a64696ea666235967150066b313af76effcbbc83bf22e0f1bb2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/OrderStatus.php",
+    "sha256": "90eb9edbdf70470e022b4910d3d37e12781ca0a40720a55d52ce3e42e37cc16f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/OrderType.php",
+    "sha256": "18ebb6e741cd7115f1b9187589314fbd51e1f341e24adfae3a1ba3a4f51a55cc",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/PaymentMethod.php",
+    "sha256": "8083a703b838e9144f0ffaf1baaffa75e9d15bf1bb64f32d3810217326813b28",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/PaymentStatus.php",
+    "sha256": "1a0a9235082abcdd20ad236b573cde2f6946f8d3388c423a9ce38a813a7b6750",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/Permission.php",
+    "sha256": "d4c154de23da63af04cda30403ad53bf3fc54237771a84242e25bd358a22df22",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/PermissionModule.php",
+    "sha256": "94867066b96fa5d97a1205196d95e0e74515d0a9b2c4ba02e94c77e77b91d210",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/PrintAttemptStatus.php",
+    "sha256": "2ef799f4d3735bec7a9e5a5142d207c49bebbf0cb364333a68239d2656b7d98e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/PrinterPurpose.php",
+    "sha256": "34766448c46dacc4ecdca6ee766c6c478dbcb60d7f247ed285c9b9121eb76a3e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/ProductModifierPurpose.php",
+    "sha256": "316c8d2fa5835b673df90dc9b06e3085260fb283c5b0434c7498a9534e19fd33",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/ProductType.php",
+    "sha256": "0e958d4741182cd45a2dcb0650be3209fc9969fd82c984ca12d8f4ff6e41cfc0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/PurchaseStatus.php",
+    "sha256": "d69e8f15e3df501eadf78811096ae5390dcc40414262baf22c40cfa2ce66b151",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/RecipeComponentType.php",
+    "sha256": "e741c2d228ea086f259186ca071a170dab04965ca9bbf5cc512656defb04f31c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/TableChargeMode.php",
+    "sha256": "dee0588f6fb424940ab1d1e27a1e65aed730cccca1e06afe1ea8333cb12cd43b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Enums/UnitType.php",
+    "sha256": "f8c918c40a2d2465bfbf83054b4028bbfe3eba13ce1a99714fbbbbc1ab4d9c62",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Exceptions/FinancialVersionConflict.php",
+    "sha256": "b5b0cebbde01e4dd17d94cd884ef8ff40b57adc3bed7741c0fce6bb70efa4186",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Exceptions/ImmutableInventoryMovementException.php",
+    "sha256": "9324e139189ff226f0a7e2709b9a02bbc7f13f2bd6d979eb6eac649fe5101dc8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Exceptions/InsufficientPreparationStockException.php",
+    "sha256": "da3c3f9522879ab5f8c1a288392b4b3cdd5c612e716f32c74be47756bd67e09c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Exceptions/InsufficientStockException.php",
+    "sha256": "26b5c5abb5806b4c5d60c41e7c415475e211072dadded1bd6908a91e73c8940c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/AuthController.php",
+    "sha256": "b94e5743bc00dd19e89e447940c8231016aac97ec38ae2737e9e21bc3c22ee7e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/BancoEconomicoSettingsController.php",
+    "sha256": "ea514be63252ec98272e6b8e186277271eca56c47fb5245b3c44579b2364734e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/BancoEconomicoWebhookController.php",
+    "sha256": "1e449c51b563aee89a15130856a54e30c61828d69e77515373f2714f084d569b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/BankQrDiagnosticController.php",
+    "sha256": "5351603a4588fa846efa26af384f8ba63c2266a19f886d33b12bedbaa65d06aa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/BankQrHistoryController.php",
+    "sha256": "d41a569e0fd95a2257390b8e896641c8cdd582e34b1cb5e3ed8b10f2c5af715b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/CashController.php",
+    "sha256": "dc9e529bc751d7e3e0e8cd361493e60e02f7bb066f22fe16dbf6af08280f5331",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/CashRegisterController.php",
+    "sha256": "932489235e632018b8325f8ca6fab0c7aee718d23dcc679c8f34a3f9200d22f1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/CashSessionTransferController.php",
+    "sha256": "91cecf303574ec17882548b40dafe94a38c074df089daaebeef3decb4c65bb4c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/CategoryController.php",
+    "sha256": "1a9078843f2eed4ab0afcb3582fd1d911e54f5c4dd98063b0809ddaa5aa3aabd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/CheckoutController.php",
+    "sha256": "05d77677a852a2e4fa1d98644fdd00afc4e45dd32b3f870d59f2b7517d6d50ac",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/ContextController.php",
+    "sha256": "780554af6a46e8bc4795eee3b976ec42594b1d8a1ad764f161148950c6229d12",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/Controller.php",
+    "sha256": "b660b6907ce43be47fb546a5c05b312b957569887c331380e6924ed5407d6b27",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/DashboardController.php",
+    "sha256": "93d88a56848bd9967bbcb749f81a9149133579e05e7c645505466c442c0fe344",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/DynamicQrController.php",
+    "sha256": "2ea3f0416b9dd62a8b6de42a2fd76ca3df9fe90872850e5a289b27b7270d0691",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/DynamicQrNotificationController.php",
+    "sha256": "67501f30338d5f4547a3725b241f8edf9f64d05766e99ada4718c66eb07c8b59",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/ExpenseCategoryController.php",
+    "sha256": "e181111c58ac3399aea57710f1300f8e4ac2225128d0cf5903dd823917bb11a1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/ExpenseController.php",
+    "sha256": "f6fafbb3fb87c179858723b4d2a0112e096d7e589cf78d3e819322fe7cdecca9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/IngredientController.php",
+    "sha256": "5bec2352184ece71f95f070e57db9b5de844c3aad96f9c51c7c86754c5371001",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/InternalConsumptionController.php",
+    "sha256": "1ea817c4f8d6719b156558c37deae490966a9c4a1e2a95470e87f153db53ef24",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/InventoryController.php",
+    "sha256": "4e8658205f7204b83b0f4ed4a61e48995e825332a6d764b8120918aaa69c86d0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/InventoryMovementController.php",
+    "sha256": "938bb81f59bf0d11c84d1a4df8ad380b1a1f0acf1de6ff6e74d2fd18af8f4b7e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/KitchenController.php",
+    "sha256": "e3dfbf9218c07fe61c1a26dbdf514f06221bf6bbb5d4be69f73b23109c67b938",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/MembershipController.php",
+    "sha256": "8507bf63919a0be81a73c33245fe19a514e863550e24673ae98f6e69a3c1bffa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/MenuAvailabilityController.php",
+    "sha256": "ba8a933b9f0100c25942168709d7d9933942ef872790884f80100256d68d5692",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/OnlineOrderRequestController.php",
+    "sha256": "ea3f11ba0fa8f8d9c2efc8058168410c93f55de72c55b2ce43bba98b1d9bc937",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Http/Controllers/OrderController.php",
+    "sha256": "29ca2015addf462b6fb3d138cc1c5f7a73bef9b3c08cc75011a864d41dfa8af9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/OrderReprintController.php",
+    "sha256": "e0f6c159db17f5a95be89e9684b52cc406545560a980271d94a9c3ef5fa5feba",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/PreparationController.php",
+    "sha256": "14cfcf154ee48d14f0547e476a160fa5a6ac1df23da8b24f764f1359dc155bde",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/PrintAgentJobController.php",
+    "sha256": "be9eaf3ed6426ea81e352b518c036fcb3794eddb5c7a6a32298333943c0d2e63",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/ProductController.php",
+    "sha256": "f4aba3220940cd2620abe8fa258de33b8f8d9d2576cea4212a2bc50d31f9d964",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/PromotionController.php",
+    "sha256": "95de7195176899006795cd38c220e88e4c4c4b0ccd8f3d6b775d348203bba168",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/PurchaseController.php",
+    "sha256": "b96adea31cc7297a9d205fad03338972d0c39dfd2c0d64de171aa02fc3f983f4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/RecipeController.php",
+    "sha256": "e2d416bc8a710ad65eb29ba0ad5bb4841f6920c590b704e6d8ad2576606dc540",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/ReportController.php",
+    "sha256": "946f036a0a181cd5685275fca737cb8032c455a828977d889c865c39b2ec56d5",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/RestaurantTableController.php",
+    "sha256": "57f21f48b04e519f3f10c95b8f9301b533ea79fd71b377ba48a14f70cb27212d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/SaleController.php",
+    "sha256": "d6ccbe9cc9195f4747ed017a68c8b7467d9beb07f5009d61f523462893b8d26e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/SettingsController.php",
+    "sha256": "a44097cd23538184eb68b80cb99b27efb3485cc6d38b9f2bf736b2db15136c72",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/CheckoutController.php",
+    "sha256": "c028f3f0598937a1bc750a89b890404bfbe273bf1216e7d4829072056ed30879",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/DeliveryController.php",
+    "sha256": "3c9d82f8e06ad223afe021baac594b92796777c3889c6e3be042b06c6447579f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/HomeController.php",
+    "sha256": "a4dd6a060796d3ca3b27f1a8e0f8bbd31c4a4757631f5c1d3c86f83401fd3fed",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/LocationController.php",
+    "sha256": "cdd1c7df1a1e8dc9609f4b3e5e8ca62e8f1765c2c5de4108c735d46d4468fc6c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/MenuController.php",
+    "sha256": "6406f9f144c1a5a755c712af95b6fc7b2915687f05abf2dc99085a39a819579c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/PaymentPreparationController.php",
+    "sha256": "b53b5367bd63d973a2ecc02287ad255344a1e864452d910da283997e34fa5700",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/PizzaOptionsController.php",
+    "sha256": "fa901939c90e348b387a202d2df1b0fdd78a5a34693462c7ed3e147874310cd7",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/PizzaPreviewController.php",
+    "sha256": "98bf586e85e0e2431df63e529061fd4898cedcc4695a0550f9940787991146c8",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "app/Http/Controllers/Storefront/PromotionController.php",
+    "sha256": "b8ec2bf9c951ac41f052dfdeb98b2c8d3b303ffecc031e50a2b024aeaac57057",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/SupplierController.php",
+    "sha256": "caf35f0b4167d6888f34fff9ff18fdcec362a7081c01b7a61ad24ae2b2d0f763",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/ToppingController.php",
+    "sha256": "489a132526be29de7ee8f2d21094dc792b28c70e0ba7f746f5bd98ad428a3f55",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/UnitController.php",
+    "sha256": "ec029e790e829556494fbd990295ed0580ed2a9c63f542d0bdce6d594b5e598d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Controllers/UserAccessLogController.php",
+    "sha256": "bb0c0ae38a7ffb41f4de1e08d7a40083fb9f07d3df3e7d50c875e15c3b25cd4f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Middleware/AuthenticatePrintAgent.php",
+    "sha256": "70017489f793a6f92c37ab473a0e8283b4217302f40d7645379ebfb39a895de8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Middleware/ResolveBranchContext.php",
+    "sha256": "bc2d6752d67a9c620973274626cb2ab06e6144670f2b652205fa7e551ec317c8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Middleware/ResolveCompanyContext.php",
+    "sha256": "d759a033f35aa5f3701e2b9fe80e18ba50681cb337b048e007f5a67d01d0b52a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Middleware/ResolveStorefrontContext.php",
+    "sha256": "e955d19d2a006753a37604f540b822ea9649b1a0eba881e4f4d88d049f9b8de5",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Middleware/TrackUserAccess.php",
+    "sha256": "bd73be10db697196b19642fb6320eddb5226d126c9bea9a4d78469122254fbb9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/AddOrderItemRequest.php",
+    "sha256": "4001bfa4245caf7d1edffc335c21730c261b5e2ad0260144756647b36bc64be0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/AddPromotionRequest.php",
+    "sha256": "c819d36da3888cb71f802f1884eef8750d8b5dfc6b2597828e767ddd6927af76",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CancelInternalConsumptionRequest.php",
+    "sha256": "56d976479583de5a2795c74aa77c3545747c2c89d007f3e622b2a737eff7a409",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CancelKitchenDispatchRequest.php",
+    "sha256": "9c941717027e9c039b557f6526515b7a7ceb432f96a941ae11a469d1759ba70d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CancelOrderItemRequest.php",
+    "sha256": "18c71beba544568771583b112f5f25b2d1014a52a19be7ec01a09d7d9ded4261",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CancelOrderRequest.php",
+    "sha256": "74cf251bfebcd8380143037266b0401a32870256abc40e3c0f98b7612902753b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CashExpenseRequest.php",
+    "sha256": "0ec1f331ea378c836483d3100d6c4bcc344f9e82d0844a3894f4ce70b1db0838",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CashMovementRequest.php",
+    "sha256": "6f23f72f82d42fa7262b54e90f870d6cbd4de2f2bfed3857caa7db8f3ad30f8c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CashRegisterRequest.php",
+    "sha256": "bc3dc8a5319fbb911abb781859f9c99e30d60bf1f73ae79893bf4e01a00b7dc0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CategoryRequest.php",
+    "sha256": "bcdc3f12a59548d289bcf7d0c0373d1135a09acd192f1e6ae31bff79e1e4f1cb",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ChargeModeRequest.php",
+    "sha256": "13c748d46891a97bbcfec3af0b2b376222bccde12b4e4eb35095b5c404f91238",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CloseCashSessionRequest.php",
+    "sha256": "0dd46c9cb5c36bfc8d5197afd4cf9c75a2c1b76162bdf0e6444beded37622fba",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/CompletePrintJobRequest.php",
+    "sha256": "393ab11376a7748dcb098a1e8286c41e1e9f1405c81edb5aca924ad364e6690a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/DispatchOrderRequest.php",
+    "sha256": "655eeda9119c6e32bcac862b37ed903628796c07023a947c17d149a24ea94b4f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ExpenseCategoryRequest.php",
+    "sha256": "e37fecff2e6bc3ff6f99203c8906e01dde502410a9d68f0000962521b7f2a923",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ExpenseRequest.php",
+    "sha256": "2271970e9e82c09615975489d5c8f12f1aa4cf66414a69f8df051faf13b9a8ae",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ExpiredBatchWasteRequest.php",
+    "sha256": "94dedae7c605209841cbcebff3c0268a4bd3187e03b0fe940b02de5523329006",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/FailPrintJobRequest.php",
+    "sha256": "3c6a03cc2688a86f93b8699dda766b58a2d8ac763d4bea348dc2009f85ffa723",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/IngredientRequest.php",
+    "sha256": "14da3a7d4e5234774120179f7254ce2849416ace5c44c22449a7bb2982a78925",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/InventoryOperationRequest.php",
+    "sha256": "a72e97910bbd31797b76bc27d4ef7d1abcf4fb7963b8def612775ce7baa1cc61",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/LoginRequest.php",
+    "sha256": "da68d668c516a4aacfeb47f57e1369192b7e89870db14d88f34f714bf24420f7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/MembershipRequest.php",
+    "sha256": "986349f4d6c0e15c92aae35568340d7e0d3ec614103102280986e5fc86ac10ee",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/MinimumStockRequest.php",
+    "sha256": "bcc6a8e08e0ef27ec6e82ae6f5bd1af3a57e099266687e529e6f30e07b0bf16c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/OnlineOrderRequest.php",
+    "sha256": "e5f7620ed75760dbd38becc5d8c104a3a1663dc7ad6e2806b71cf651f36f156d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/OpenCashSessionRequest.php",
+    "sha256": "0b3d5b153e8d0ae41a4daa89c9cd236d793a697e944b23df7e86e2c6a7f59ca0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/OpenTableOrderRequest.php",
+    "sha256": "9efa56a83df82be93b949d569b941666ded0e25a8d2eaa92b1109009a1f04365",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/OrderCustomerRequest.php",
+    "sha256": "a9bccd80fa99dd9ede65665b43bd57b82049721505fd1493b381b76735991a93",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/OrderHistoryFilterRequest.php",
+    "sha256": "5522bed6d9ba26be4102785db1137ee419aac9ff06868acf0329a29c7588efe8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/OwnerCashWithdrawalRequest.php",
+    "sha256": "8092a905c54736e1cc6f7a70e7a178ce0c8f22afc7f8094aa6fe52eab548b8d1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/PaymentRequest.php",
+    "sha256": "fd536136b1e43f1c435200e723bdc82f8fe09db277b20f458fcb605b780b33fd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/PreparationRequest.php",
+    "sha256": "b39a22d5377dd941ec8a4de6773c5efe529366b69852fd195886ae48d64d2d7f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/PrepareCheckoutRequest.php",
+    "sha256": "3a031e1af8d51a51a22bc5bb09f8272c14bfca6f613949f2519882914b628629",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/PreviewInternalConsumptionRequest.php",
+    "sha256": "03519ab00a4fe3b63c6d97e6f409af85b5f739131170b4bcbd70035a79fd6597",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/PrintInternalConsumptionRequest.php",
+    "sha256": "13e42dc37a3dd2704b5430dc2681d2e8ba357ee372d6fe136912e39c70c64194",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ProducePreparationRequest.php",
+    "sha256": "7dcf0424f3b68b212a85c0fc07d991cc8dcaa5fe63e1fa3bc9745d3798c7a2ee",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ProductRequest.php",
+    "sha256": "f898484924e6a374d72ff9f9220e23b11ee6b69eacc61b1bec7e8dfe24502214",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/PromotionRequest.php",
+    "sha256": "124a8ff81702171972a0a4128967e696553973bc24295932160a243e060fe7db",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/PurchaseRequest.php",
+    "sha256": "171e547d81b6081c39c76a349637887f1d9876967dfb50ebab19fe312c8c6405",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/RecipeRequest.php",
+    "sha256": "1a81f3cd46b827592c5d77f29f1b54ec7270662dad3efdbd194007dcb3c43ad0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ReportExportRequest.php",
+    "sha256": "796ae68ac15155478810c0f8c748637351f219a67cfe29529f8a7b674657cf83",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ReportFilterRequest.php",
+    "sha256": "0691fc76172dddf4f087f2877aef26eb7978104c3625fbdb6d209e2ff8d07cf0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/RestaurantTableRequest.php",
+    "sha256": "799f7df837e818397fe036fe48bb571b2e09c855b6fd1843672c963b5cd816a9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/RestoreCancellationRequest.php",
+    "sha256": "69893e6e5154e4b89496740ddf85288feb0a0fdc2f55ff4250ad057a815bbf5c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ReversePaymentRequest.php",
+    "sha256": "16e8388711a784f2a5587250c42ab59eb04845a22b2ceff0ae97972b0dd1b8aa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/SettingsRequest.php",
+    "sha256": "3320d3b40473257e529c30da2c408ca09eb2555833ce33bbf64dcfa6f33fb038",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/StorefrontCheckoutRequest.php",
+    "sha256": "330aedbfab512852df9881f069ff8f113c9cd81b921744d5c7c7a8ac1ca733ce",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Http/Requests/StoreInternalConsumptionRequest.php",
+    "sha256": "cca4cebb8a07e9d7469f8127acbbab9f4db01e31e0a30f40791de543fa00b145",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/StoreMembershipRequest.php",
+    "sha256": "89a9036e946e71996399cac3502fa320db961d4875983784080701a6dd8ecdb9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/SupplierRequest.php",
+    "sha256": "31ef05b35dd288631c568a2f9376b5e908c202f6ca50110b701da7ad5be4eac7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/TakeawayOrderRequest.php",
+    "sha256": "eff0956b084ee29ad2858ed8b6def14904ad1761b6624721804e18c98b18a7f5",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/ToppingRequest.php",
+    "sha256": "359383408a94c97140ec9d00f73517e11ed207ed76f4fab489f2c894851464f0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/TransferCashSessionRequest.php",
+    "sha256": "0505b9194577716c4adaf0b73bb8c4fdaaf12c3f4509195b9f969bf0b59be662",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/UnitRequest.php",
+    "sha256": "27964c9f262367fd62addc35e83f15a8f9618f6bea5134fd78e9f2fa09b5159d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/UpdateKitchenDispatchDiscountRequest.php",
+    "sha256": "62593cc992367d7b2ca6ab8e200c0b4edd540e1499d2622252927ffe5267f77d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/UpdateMembershipRequest.php",
+    "sha256": "0644bbacfd24a79358341b6d9bd868730c09f8356edea85ac4b16902adc5ef7d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/UpdateOrderDeliveryChargeRequest.php",
+    "sha256": "a0bdaa4c9316ef6fe30d1aae87284dc22abb20b7704765501f55dffce870808b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/UpdateOrderItemRequest.php",
+    "sha256": "69037fe4ca5d57f24b1e2becbb2fe9311b8417415477b86266a3e0c11ed6b2fd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Http/Requests/UserAccessLogFilterRequest.php",
+    "sha256": "e90c286a28e15f1039155ad5675e75ecf328403a1a01d9a009bfba914dd056d2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Jobs/ReconcileDynamicQr.php",
+    "sha256": "54c7c661c9ae1f0194ac5797c7333ee05aed7cf4849b44df5cb2fd3b3de828ff",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/BankQrDiagnostic.php",
+    "sha256": "4c87a1a45b0ed0db83e7e9534f5ba066df95964c5b741bf2e4618a6a3254e63a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/BankQrSetting.php",
+    "sha256": "8a2eea14c2f0142bc20937eeaca4c89fb7592f1235bec17dcaf37f7f16875d3a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Branch.php",
+    "sha256": "b1b857a43797dc866105df1c27294b907185783c52e114528e90f23d0acf6845",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/CashMovement.php",
+    "sha256": "ff71b0bd3ce6283784c3e96acf5ba1b137a1d75524169e1290161b6a76c53892",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/CashRegister.php",
+    "sha256": "cd0d15b80bfd8aea77c399be5437a292623c0a4e3dbbf690749c4d553d3c53ab",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/CashSession.php",
+    "sha256": "e3d9bdbb7a8fcf8db8bb9d0b0e791a80ab8a2f5c7f8a6825b836eec01cb48c04",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/CashSessionTransfer.php",
+    "sha256": "0ed108e061cc1c4c683a4fbf95af8fbbb5d3f500e5e66796e600abb9c99a4045",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Category.php",
+    "sha256": "2a2ea8dd8a5b27fcbc6023ecae8da465f7f41bfcb53e5c57466b44d082e3d274",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Company.php",
+    "sha256": "cfa5e8a45d9355385baeb34c0965fa6f35d5691b6dd344f2515c9f95ae11b526",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Concerns/BelongsToCompany.php",
+    "sha256": "e6663937c7ac238c576b38e53cbaaeeb324781f702d1915bfe7ca9bdccaef982",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/DynamicQrIntent.php",
+    "sha256": "d189d303bc3b20885ca918d8ebed42c4a28692e77e119fa5fe63085a8a577a71",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/DynamicQrNotification.php",
+    "sha256": "65de032a042ce4d84e99b443e204a16dd1912c02e13f94d3746a1a86b1d0f903",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Expense.php",
+    "sha256": "f80009a3b30ed69947aebff459bc4f7884567a85c996659eee3de1428e9063d2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/ExpenseCategory.php",
+    "sha256": "d2ac12dc2c1144ae11488c6aa28ce84e1f7b758fa0cf94e5ce037fdce8f25943",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/FinancialPaymentAttempt.php",
+    "sha256": "090685417238d48d83dedd313a684ed5e7fe83e837c2883a28b896d58dc147a2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Ingredient.php",
+    "sha256": "ad2c1d9403f12cf834126c8045abed6a4b5c5675bfbfa90827e51c1ccdb52553",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InternalConsumption.php",
+    "sha256": "2ec51548cd94ae175d710d6a6665b15f704d052607a3ee01a397311f6b71a425",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InternalConsumptionCancellation.php",
+    "sha256": "34ac78650f0d2bf5ddb053950387d919abf8d9df477f65946fb44389b244bd87",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InternalConsumptionComponent.php",
+    "sha256": "0ede4116f7e6055073db914e5327588be39fa23625d2ed7737ac02de8e0f7166",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InternalConsumptionItem.php",
+    "sha256": "0e2ab8fb77417abbeedb611ec8f2ef069e1117a2620454f1f59c2a999a5459f8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InventoryBatch.php",
+    "sha256": "d79853554832de869b2eb450e94837605a572dcc13d2b4c032d163c5dc53bf12",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InventoryItem.php",
+    "sha256": "66e3cee083a49dac03927ed8430ed8e655b1a94ee47139ad661dd1858a585c6e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InventoryMovement.php",
+    "sha256": "08c976b55eb2b98ca5ce4d9e566cd6af1ce50335a7d5d044717e9f8c219e8b03",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InventoryReservation.php",
+    "sha256": "0824b34a922596d5dcc3613f035b36bdfdb7378760a90be58779a9ebc1680c3c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/InventoryStock.php",
+    "sha256": "0f6054b9e93f3ab278b320836667565950aeae08c6d41463c63b76f0d55e8ab0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/KitchenDispatch.php",
+    "sha256": "ca2f97cb7357b9e61f39cb0c8c1b5803b3845faf6d94b8aca4564fd6c036bfe1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/KitchenDispatchItem.php",
+    "sha256": "344e7fb2b9d90a83cd30fef7824e784ff69f4cef018887217f6cd0849e1322f5",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Membership.php",
+    "sha256": "47bc8a2660423a6192e3c37e407768d551678ac1d7c10b57a46f5afb3970209c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/MembershipPermissionOverride.php",
+    "sha256": "4a703819c911536602306fd2cc6745a2cfa9cb270b2d18c83051f5259919655b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/ModifierOption.php",
+    "sha256": "9c39635466b7139eaa42358ec678622d4b06ac4d4b34b8cf29b580aab5f54cb1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/ModifierOptionSizeRule.php",
+    "sha256": "3c83a6358931368032c643f0bf129828a6c9f023f74e615e0aa652e0daff6906",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/OnlineOrderRequest.php",
+    "sha256": "4e64f7a87b859d46de048da31b905b842cbbfcc2bb2521e6df421baed9f9d614",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/OnlineOrderRequestItem.php",
+    "sha256": "aa92d74d33fdbfdaf4cd81c776b7bf38512a13fe8042a0f6c968e370caeacfd0",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Models/OnlineQrDisposition.php",
+    "sha256": "0b98ef49d76fa7e8bc653d5f6df3de4bacddee7b1e2564066bd0d4e8fee8b5d8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Order.php",
+    "sha256": "fd1aec010f54758a53af9227e85f464c138feefbfc881578877cdb6835804576",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/OrderCancellationAudit.php",
+    "sha256": "e75d0b35dc1ab2a8b9c53f209b61584f324bb6dd75b580e1b27c9ae79c14eefd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/OrderDeliveryCharge.php",
+    "sha256": "3c0c6753fc32a3a99f1302dd7fe0964446bb7dad5432bfc9dbeb2eda334ab453",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/OrderItem.php",
+    "sha256": "50edc4551f67e1378fe90930f0683b5d7d4bb4c48a58884fb234759efb3177a3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/OrderItemModifier.php",
+    "sha256": "67a55c8bff3cbca83e6763482f04acc64c98d3ad26eaf5ae5c761e6d5f6c344f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/OrderItemSection.php",
+    "sha256": "022e774681e40589c1df4a77b241dcb4560c11cede12d76fd06cce8ceb194a98",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/OrderSequence.php",
+    "sha256": "cb0785254974e5f8de72ec7adf98d0c2ec335aa2aa257b052bc878e5f85236b7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PackagingRule.php",
+    "sha256": "8c0c7d62e195143c91bf786d172a26dfc1fb85fa82c29d4c7d9f56837c6220b0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Payment.php",
+    "sha256": "ac087c5d3448d27c9859f522fbf55a8f9c60e8082dfc537413fc259ca62465ec",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Preparation.php",
+    "sha256": "0f5d2a0155fe1b18581764a4df9af76eb87804d3eec373f6f53425ed3b747115",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PreparationComponent.php",
+    "sha256": "3451601c2f48ed2df6c679bf9d8ddb8d6e1845e0cb7a68ab98f64429f6cbe5aa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PreparationProduction.php",
+    "sha256": "9e88a2172f4f2af8654b1178b790fb1f7eaafc90237458e2f1172e09a9a90061",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PrintAgent.php",
+    "sha256": "dbdcc2a718ea46f01b95edb0c16da23b1a89886e78f94c0c0014c5b296ff8eae",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PrintAttempt.php",
+    "sha256": "11839281b3b96099b4cc2b933f63368bfb66a23e0a3d2ad9e593c923217bab87",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PrinterSetting.php",
+    "sha256": "122db309f368995915f384f6fb152c18fc8f8e73585950f948c663972ab238da",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Product.php",
+    "sha256": "0d37e3d2444098289a791baf03b20d24edcd26ebdec90d2fef48e9a81c377999",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/ProductModifier.php",
+    "sha256": "65d71250fde47243ce6c8111bce79879b0ddc22b68ab9235c27ef6da3dae6724",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/ProductVariant.php",
+    "sha256": "065942433fefab7378131eb01ac48b661072fb044b1876bf418e65d0a2e17f0d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Promotion.php",
+    "sha256": "38bd53171ebae9c010b345ff0745abffdc55a66a5c7a2fa85c2fed1f3be5f034",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PromotionComponent.php",
+    "sha256": "7eba37d84d6e9a7a1706c2afde24d1b4d3f7e3f5a73461c50441dcb6634ac8ef",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PromotionSelectionGroup.php",
+    "sha256": "c721ef220a76eb3ac92a61871aa773329e0e469a8c56229fe1ddb6755d882ae0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Purchase.php",
+    "sha256": "0c4c6ce0bfe8783d059c0c5e8281b18da45f23cc831f91a06d08019533a3caab",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/PurchaseItem.php",
+    "sha256": "733254efae7277339b86aeb8af47971ad59dccc0249ebe84ab58eaa20d3f2c1d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Recipe.php",
+    "sha256": "91d785542897e8f2fe96af553579374f5bd01ec9fff68a1666ac05557d562c6b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/RecipeItem.php",
+    "sha256": "03fcb81c5a7cca1edb84a263309675065148a83bda8a1846a57940cc9cf8948b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/RestaurantTable.php",
+    "sha256": "1c8e32c8aebee3d1f98b7253b2ce07986ef511103251aef74a4db959c0bf65ea",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Supplier.php",
+    "sha256": "6fd89eb4fcbdadf1662b923fb16ca8b4946b033450095201def2060e70a96c49",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/TakeawayDelivery.php",
+    "sha256": "eb91ce0aeb319e6cf3509c2123f35038f445104d5d75f9944bde65d33240fb07",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/Unit.php",
+    "sha256": "b1eab0e68608119f1a168d3773e07214e8b370ddac0a85a7f0df9520527291cc",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/User.php",
+    "sha256": "0ebc9a55052a4a54eb39ec5df181b005680d0e795502890075494fa67a5d70fd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Models/UserAccessLog.php",
+    "sha256": "dd6f8ce16afb8de498a90e9a607165009ec8a71a8f1eff57cbc6cec962f47553",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/BranchPolicy.php",
+    "sha256": "09cd9f04456ab8ed54e62190b8e95231c5a78da550ec39a8d771f4e18cf5eb6d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/CashRegisterPolicy.php",
+    "sha256": "a063925b0d3f34f84845a1a79606355ba61f293843cff6f06e0b07d128a6db5f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/CashSessionPolicy.php",
+    "sha256": "dfcae66b337890a64ac3551a6e5666f0ff9fa4a2a855115f2119abc98845831c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/CatalogPolicy.php",
+    "sha256": "1ab0e5e592716332dc3b53d8ae3ce9e3e962c8ca99278f90e25151bd58706450",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/CompanyPolicy.php",
+    "sha256": "c71935a07a9952e34745e49b125c52651349a06bc2f58f98799eb6e2c9fa480d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/ExpenseCategoryPolicy.php",
+    "sha256": "cb392ccf7585d6a5dcd83ba9b001d3c0936f0b3e316a3803838ae6ae85fa4f99",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/ExpensePolicy.php",
+    "sha256": "7131c2fc44911267c531f422cb8bde97cc4fb33ab895f8ecbab43e709864b857",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/InternalConsumptionPolicy.php",
+    "sha256": "2f35dfc5f8f23d7171d40a43338c71344ca4c3a87627159d2fcec4120e16ca2f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/InventoryPolicy.php",
+    "sha256": "b308cf14ada22bd50c48b1cb246393423e48db4509e366481ef385dbbe4339ee",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/KitchenDispatchPolicy.php",
+    "sha256": "c5e36565204cf977b30e3676984e652198d43d00cb023023b056cf5fc10ac5db",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/MembershipPolicy.php",
+    "sha256": "dd68318d4f69f2f3df50bb168be24bbf45aa917eaffd38dc7dfd8cb2fcfa6cf3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/MenuAvailabilityPolicy.php",
+    "sha256": "0cf7ddd52cd6fb1f6358add42c4bdb4c97633151057216e7b2657b1870ba6ab3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/OnlineOrderRequestPolicy.php",
+    "sha256": "c3cb3139601eee2680940f13cea8f33eb8f4a4e83668b477e6288f0dee18d35b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/OrderPolicy.php",
+    "sha256": "27d8b9b55c444d77e45436abec82016d068e0b616fce25a626e79195e9d99287",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/PaymentPolicy.php",
+    "sha256": "3f3655a29d31fd9b974a4e2cc67a7f2c92e48957bd97864679c7d9e9cbf8248e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/PreparationPolicy.php",
+    "sha256": "b8482ecdbc64cc24f1c2fa58179488a564dfe6147378dbf34a7b42d5157f8a5a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/PurchasePolicy.php",
+    "sha256": "65edd8f680b9e6ddd6d11aecbb3ae4adc0cf5d66c7cac3b2f97debac203d35c7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/RecipePolicy.php",
+    "sha256": "477d6d066a2947cf84c7f837b00a133f11b263e1b209f48a56fce362e521f715",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/ReportPolicy.php",
+    "sha256": "7b63c84106e17341945b3f746af298431a6e570be0c021d3902828c0c529ada4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/RestaurantTablePolicy.php",
+    "sha256": "c6e3ac56ef65f4448588caaca2edbb1dcdc9cf4b654cc3d6b296a33a5c0cab8e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Policies/SupplierPolicy.php",
+    "sha256": "def74824d8082b86bb3fe0add98adf803feaa010aaeba203daf3b66327d65c8d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/Contracts/ThermalPrinterTransport.php",
+    "sha256": "22b102ce0d502abefa05089915dd62e833ba39b05183509fd695aad90590ea2d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/EscPosDocumentBuilder.php",
+    "sha256": "14c9b4ec25bd994cf899816875542be012306ae02b3556ca8484a60660a73033",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/FileThermalPrinterTransport.php",
+    "sha256": "574c69f846a54a18e24ecbdba8c051bebefe9a9efee3ab245d85b4d371439efe",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/Renderers/CustomerTicketRenderer.php",
+    "sha256": "1a021125e10d551fcd23829414fc7ac6bc3ba74cebdae8dced0686784b5ff598",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/Renderers/InternalConsumptionCommandRenderer.php",
+    "sha256": "a0caddbd0d0950db21f2530d4aa00ff13f9e8e3713328dae0f0e7513b7440444",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/Renderers/KitchenCommandRenderer.php",
+    "sha256": "250a5e3123a032075b920c8127db086f66a133717f2e81de5ca5c281dc630ee0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/Renderers/TestPageRenderer.php",
+    "sha256": "0cb41c7720fbb83314853074c2899f33f6ed96fc4536eb0ba9571df618105f8d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/ThermalDocument.php",
+    "sha256": "68e5db5cf8d7349aa7c2e38e69fbd1b5eecbc877bd6f8d6bc07e4e95e9e0c415",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Printing/WindowsRawPrinterTransport.php",
+    "sha256": "ba349d95d186e1aa33753c6d422d43abddbc77be5c3322a3d4aa22130dab96e3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Providers/AppServiceProvider.php",
+    "sha256": "382d3dd70a1c9c60db48cc80d2db0f5d7d6462d2b330cdb4f7b1167e83d1c40b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/BancoEconomicoGateway.php",
+    "sha256": "fbffd8a7bec30613d1597df64296de2ec9962d983a6f590a6325f17dfe6c8c61",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/BankQrEmitter.php",
+    "sha256": "c58292ccf6bfb92a385199879d0e5851cda2e043d90e187258b01cd4f8ea46ff",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/BankQrException.php",
+    "sha256": "38aef78fccf19ccf91476b5360ff0d7eb5b348a90a1966250084b2564c2e9468",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/BankQrHistory.php",
+    "sha256": "537746ed5c54b30aeb00573cd4a241e0b61f72e9b324d68230acb3f48354b9e6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/BankQrImageInspection.php",
+    "sha256": "d9509021eecade7afa4ff463a7458bc44ae96223c62e4fb5a9f83ecdae20aa43",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/BankQrObservationRecorder.php",
+    "sha256": "e52c81f4902568c939768d817785fd9bcb8e5b1331de36b9804a8994c751f4cd",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Services/CashReportService.php",
+    "sha256": "5068166940c1cfe891fe8e0588ec996f03283dde02be73c745724b5ed4ff203d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/CashSessionSummaryService.php",
+    "sha256": "18b63884dbaec274a9806e4ffd767334b5bcff42841fbc9c8939991fd5120f21",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/CompanyAccessService.php",
+    "sha256": "9bf03bd64e81a2116bc371fd29fafdbd53af0e19c1b6fa5fa7045c469bc08328",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/CreatePendingOnlineOrder.php",
+    "sha256": "9477547b82ba8dedf6db8abe64511c7f6034082939081fb59bef83f3f2497027",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/CurrentCashSessionService.php",
+    "sha256": "40e30224049ba4c1147fe7d09759a42c929b17ec1669c6769a42b24795b51c34",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/DashboardService.php",
+    "sha256": "95f66666bfaa414487e32b4239bac07e800696964d309d003d79decae67f1d96",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/DeferredKitchenPrinting.php",
+    "sha256": "c063ee5032a85a832e10e2f423e5849423dcbb782bc14ee53d3ca923fc4a043d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/DeliveryCoverageService.php",
+    "sha256": "a1908cca2e42d5ac159b77fea922f3aa12bf4e6302ae317515129e1baae25c56",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/DeliveryQuoteService.php",
+    "sha256": "1db53cf075f3d0a8c65cc9fc7ca642311d97af150289b1eb781f74d97d8556bc",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/DeliveryRouteService.php",
+    "sha256": "c16d30a29aa2039ecddc531a0714cd13535cbbd6943e15480838a33a7ce4a082",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/DynamicQrNotifications.php",
+    "sha256": "af0852799613d18ae181c3621c799609b30f74303c39a60b7b22b18438dee3c3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/EmitOnlineDynamicQr.php",
+    "sha256": "f0276cbcfe91d7ef3267ae8a82bc4496407b11d65a2a9ef3afa4c219a4a03115",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Services/ExpenseReportService.php",
+    "sha256": "10e57829624ff3b4e7e27604d831a3b3f2da270c1e6864e01b8c7f84904388e9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/FinancialPaymentCoordinator.php",
+    "sha256": "4e27825ae01f81b675bf193e51754ec9a0307fc07b1fc240695af5873a7245b4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/InternalConsumptionPreparationService.php",
+    "sha256": "0608e6ed7f280eb3b2fc2f2cc9334274b41d72f28d34d2fa078282db9c26feb0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/InternalConsumptionReportService.php",
+    "sha256": "7a4a00c0f407ad7a80399e2d52fa2b733e91840637901e4ba00a6daede4ab0db",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/InventoryAvailabilityService.php",
+    "sha256": "58180c2d0e9b609fa8afe0199ffda9032a44af7cea1f8c147c971153e44485d2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/InventoryBatchConsistencyService.php",
+    "sha256": "91a9bfbdd67eb37445cbdf166e3870ca7ed4171ec6bd6c78bd3bc1930a89d6fe",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/InventoryBatchExpirationService.php",
+    "sha256": "4516e4ee6d3ed7279aea0e00458e9d3938f1c87f35b3d536635502d61aebef54",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/InventoryOverviewService.php",
+    "sha256": "99ffa70f36e814661a4786cb083afc86aabb59498b33827ba7b0a09250a92526",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/InventoryReportService.php",
+    "sha256": "d506bd94714426b9ed9f2ad9ca0791c46a8a9bb6e9de0b551d1c8f42fd67d3d5",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/InventoryStockStatusService.php",
+    "sha256": "bf59869718d71e8a238ee80de78559b1f66832a368d3bdfbdc3c5c6d0f69ec0a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/LegacyRestoreEnvironmentGuard.php",
+    "sha256": "a61505fa64ebb43cdbb1dc44e501c34f83b011eeb477e01fc1e671a9334d227f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/MembershipPermissionService.php",
+    "sha256": "188b642b58598f5835b69f9365634ee5e9fe47c7b35b0d709cdb8835839adebe",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/MembershipQueryService.php",
+    "sha256": "7662bdf2040ec020aa91fdf3ff758ea7888688eec08817b33f628722b7b2c696",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/MembershipService.php",
+    "sha256": "c300cfb763674bc0b01f85ddb7ee95037d061baad6359afecbf37efd2d27dcf1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/MenuAvailabilityService.php",
+    "sha256": "6ca9aecd33830235c2874548228c3d25de2bc141224e4d83b011b04072fee457",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OnlineCheckoutGuard.php",
+    "sha256": "a4fce27fbe18f14d69d58e5ac7440bd57a5f67c3cf63051cb1cd2c63e722ea51",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Services/OnlineCommercialVersion.php",
+    "sha256": "bfc1abc2ac4f38f24bf94d24903ee0375b32ee9c9f730a92b130ff60bd26c752",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "app/Services/OnlineOrderActionContext.php",
+    "sha256": "46bd3a1389ed4f441b649a45e8bbc5a04b915c584f484fd136c083db9a0bca29",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Services/OnlineOrderCommercialGuard.php",
+    "sha256": "b00bae4fdf7c7590acae377322a69f044f78423298fb48e46d55200c6d9b9737",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OnlineOrderReservationVerifier.php",
+    "sha256": "c3e5646f493bbd2301b520d07463f919f77ae93633d0e8dc913832ac7645a7d5",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Services/OnlinePaymentPreparationService.php",
+    "sha256": "e58c4a9959078c1592a429fb0c4269d13dfacd4af22c51782e0b75a3030d5e4c",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Services/OnlinePizzaConfiguration.php",
+    "sha256": "4c15c5ae506150ff6fc9d03f52eabfb2f600ee2925ad7e600cc6890ea92bdb17",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "app/Services/OnlineSystemIdentityService.php",
+    "sha256": "33ded9ff1f322945388ba7fbc766d3d2118ccbc165bc4c6871555a04b42a8688",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OrderFinancialService.php",
+    "sha256": "bd53517b0ad2b7004dc56440c3185771e07c871bf98cb1581bfde3e3b54d5f0a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OrderFinancialVersion.php",
+    "sha256": "815e1059ad468d09acff303bd9594c0b47f8faa8e02c534417689afcce598dd2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OrderHistoryService.php",
+    "sha256": "7a2a8f6c218be5ad4780c45b9e4b6e186914318e93c094f196aac07ccb777cfd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OrderPaymentService.php",
+    "sha256": "f788953e25734e40de31a56eb6fb762f28c09ab0d42011161e453d7725b8df83",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OrderPosCatalogService.php",
+    "sha256": "77fc5dd3d6fff27139c9ebd2c5d6ec1b198f6ebd7c807bf2635b866950bcfe95",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OrderReservationRequirementsService.php",
+    "sha256": "63af5ea89394b5b2b9e15a6a1ac509520948b2985eeebe52b586c356bcb256e8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/OrderTotalsService.php",
+    "sha256": "0cdcd978c281950142f2809ebf5f3bffa2988968c272f3db48ef6a77a84aafa3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PaidOrderHistoryService.php",
+    "sha256": "fae75ffbf17ba5f9fb6d7095ba4a979df6072c9e8c2702dcf68a243961273346",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PhotonAddressSearch.php",
+    "sha256": "849bac8afb3ceb201b0073262a835088e96fef42ed971ab886887800f292a851",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PizzaCompositionService.php",
+    "sha256": "5a1fbf0a6d1a2dde00a01c3dd574e27d05af17d7b32b040b5b7669ee2eea5a86",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PreparationAvailabilityService.php",
+    "sha256": "80b550bd66ac5ae4a0beebf3d28d504f357b3b3549b3fe0f9eb431c3c20604ca",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PrepareOnlineQrOperation.php",
+    "sha256": "b3238fa2f8f6966ba1f67b05a201dbd110f895016b5e17368533d5c05f905e62",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "app/Services/PrintAgentQueueService.php",
+    "sha256": "eb71edcd056de0c68e1491a2ad2664c4c24e9bdbe688d01f592f2ef7d33936cd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PrintAgentStatusService.php",
+    "sha256": "6c7b78f3caffdaac451d62162dc2292a33f95d64949d02819d7fab5b63fcb9a4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PrinterSettingsService.php",
+    "sha256": "50c532a419ccf3c4102886a619564e12440f138e1b5ffa43fa1dc2f577bd13d1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/ProfitabilityReportService.php",
+    "sha256": "b20a2e7ed415cb44232d1b6451a59e70973c76dca205860f15d06fed09d253d0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PromotionAvailabilityService.php",
+    "sha256": "48dbb0c1c4a23379358345f82aff1b57060f5eb2e871f753fa8cf0bfec5b60ee",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PromotionPizzaSelectionService.php",
+    "sha256": "047bca03cf8ea3b1592c7779ea00dd22ee0a78189eba20f40f3fa5c89f27a5b1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/PurchaseReportService.php",
+    "sha256": "0706a2b91727928aa79294983fcdc71545dda77ca2039f2493007f413757c3f8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/RecipeAvailabilityService.php",
+    "sha256": "9ea84987dada0936defaa4e3f76cec00d90613e5c46b78d351043bb67d1ec02d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/RecipeCatalogService.php",
+    "sha256": "6d19c0daab9e5faa8c183c13658a5aa9c25988ddd6e7674cb9c5bcc7ba9d33fc",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/RecipeCostService.php",
+    "sha256": "f69f7e80a6a4cff1da0d198ff364f0ec6f788510bd67f4eecd94d6734c974423",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/ReportDateRangeService.php",
+    "sha256": "66ed50b5950496b81b8ddb48fc07b83a0c5a3afca60c97f79ab1223cf9de9486",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/ReportDecimalService.php",
+    "sha256": "239ce0ff5c0632123c74516793163dfeb48ca40b48f5828f533a89cfff0b9415",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/ReportExportService.php",
+    "sha256": "e4d9f4803722f3b561507d286407dffd3a08141bf568e47e356771b89de88f78",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/ReportFilterOptionsService.php",
+    "sha256": "1cfecbff1f0621baf010015f6bcedbd66b5f286c30aecaef7b74ce8b442fcd30",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/ReportsOverviewService.php",
+    "sha256": "e8601200554c8ab82e3d7d88582083e18aa2e3d1c9dded87682e342c241c7490",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/RestaurantTableQueryService.php",
+    "sha256": "fb69fade5462cdd2651ba7661f8b4bca91a646beeb0240eb3a3d71be4a2425ec",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/SaleEntryService.php",
+    "sha256": "98fdba1d163bcd39f9ec8e4aa6b40f83c5883a778761949a018f22d883d67ae6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/SalesReportService.php",
+    "sha256": "14091a06488003b76441354ee640c9ae193d4ec51270a3b7f66b5022df24f916",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/SellableAvailabilityService.php",
+    "sha256": "8069f9b88e80c160d35a3fe09076e7e750f24039cca92ddf07bf0a8d188a21ed",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/StorefrontCatalogService.php",
+    "sha256": "3d453c7e979eed9aec74199b7665db326f6d0291426b0d3710426d72e1a44341",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/StorefrontPromotionCatalogService.php",
+    "sha256": "d521374927cb510859e78254c2bd6c99a10105752a8883773a51c741c47fce06",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/StorefrontVisibilityService.php",
+    "sha256": "a97633332d0d5dfd35ce4ea7a01639327e97311b827207a4dd370f094e0aea44",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/TakeawayDeliveryTracker.php",
+    "sha256": "6556f581d50cbb84b6056f37c96d8b7f0a111d6925e44776292737da6e8e2cde",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/ThermalPrintingService.php",
+    "sha256": "20d9eec5fbf138bb112b87e8ff9155bdacf1b0a38ae180fec74f43217b25dda0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/ToppingSizeCatalogService.php",
+    "sha256": "f360b7e6e1b3994bc829db6cfe55a4455360b6c8fedb75210746011fdbf52bea",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/UnitConversionService.php",
+    "sha256": "013b6a4f09c1e759aba656ef06b35f42a397cb6d46a3dd383c04b10822cc67a2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/UserAccessLogQueryService.php",
+    "sha256": "5df700f54d7db71ec882a955a272d5e0aa7ec0ebe620ff0de07c30dcfe96090b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/UserAccessLogService.php",
+    "sha256": "6a7c538aa0b77036742996288afc6ecf1c7fefc0c12d121f21e9d75ab0499a00",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/UserOperationsReportService.php",
+    "sha256": "968c32ec531a8e0614653b1389b3a6d55cfd390cac33c6892ac91a35d8998d71",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/VariantSizeKeyService.php",
+    "sha256": "c50b3c9daa58b0083ee4be1855a3477a0af6f776d62a9c3f55df1647b7317855",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Services/WeightedAverageCostCalculator.php",
+    "sha256": "99b1f3fa7941a426567aca02109f0171414ed78a3593949877b7f61058d5e508",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Support/BranchContext.php",
+    "sha256": "5a7017f05c4044ab96fa901ee89d2f141d9a4f707f9d1f56af08d66a20fa06b1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Support/CompanyContext.php",
+    "sha256": "302181fb9c5e1c173351953c689c2c60bfbb03cb165b8996a94c40ba78778b17",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Support/LegacyManifestTimestamp.php",
+    "sha256": "8adb19a7511c72ef7b450977c402dfc353f32e9944f07fab65c075f87139eb8e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Support/ProductImageVariants.php",
+    "sha256": "67129fdf81fa0b2028811b689ef226ff8ef4693cd4255eb46d79b8141ee64616",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Support/StorefrontCatalogPresenter.php",
+    "sha256": "ba51e522f7737e183a335d4a737e6f150f622b047c4ec8df508aaeb3ab0741e9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "app/Support/UiFormatter.php",
+    "sha256": "7ae8e3c505d49ebdc074439da1216a29c19e01bc2aaa7c7172924bdfda28a6a6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "artisan",
+    "sha256": "f91a517c0c5d3a904c3f390933964a5e08ec1fc68146882730daac4aca4ffcec",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "bootstrap/app.php",
+    "sha256": "adb53250d6017b21371610d7bda390875eb92450f03b3b6614aefe61864f4db8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "bootstrap/providers.php",
+    "sha256": "f720e185207a343d4c19fc99dbb317a4187efbcd7d38a303a695bbdd77ffb943",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "composer.json",
+    "sha256": "dc30862e917de4ddf6866056c83eeabcac72c078e5ed604ddcecc73147a1ceaa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "composer.lock",
+    "sha256": "a381f22a218405c0a248b13fe3aa08461c4a3183287f8bfaa3c41ee22753d2a7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/app.php",
+    "sha256": "b4b25e15efa76846a7f2e19fd1044fec4945e4e928c4098126a2b0042b034383",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/auth.php",
+    "sha256": "0cc4618015149b109c58db888cb4c5c392b3ea1497319681738cb92182031f79",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/baneco.php",
+    "sha256": "25d3a408f7a5a8a824a5185b66350d279eb4aae1a119498b21b8456cc23e4f51",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/cache.php",
+    "sha256": "ee4ad2bba1edfcff52e9599f37371f2370d0b167cc226ce72d46cdf6edf2dc55",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/database.php",
+    "sha256": "02cd62f589b43d33f9ceac740705dac1dec9740eb2bb9e6e202d4b66a15244cf",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/filesystems.php",
+    "sha256": "d856ee6dfcee33511a0f69db3aac50aad1976fbbed46c9bb0e4c4d58276cb04d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/inventory.php",
+    "sha256": "3d27a1329adf4bb1aaaf93027aa266ab6ff31c11404d40eb46d0c666dd0e78ef",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/legacy_restore.php",
+    "sha256": "0d0065e1795cab29f0873f22eada12c08ccf1d7da8d69ef8e371d0d400e356d7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/logging.php",
+    "sha256": "beb1ffd0db910f6f0b4f75214c3d5aa385d692733ece8a450f4c169d2c99ce38",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/mail.php",
+    "sha256": "c43ff49a31c5f32ce21eb7159f2a4b3cd2f4074eaed5838d265646dbfedd3474",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/queue.php",
+    "sha256": "6101774da7c8b79af46d0028f2b8b31a484c3f7eda10b76e5b27b6093ad364a4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/reports.php",
+    "sha256": "096368af880a8e78569230baef193e0bd8f82513e75549c04dfe674aeaf8801b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/services.php",
+    "sha256": "b7ee786ea1adbc92db9f229f479431c94503527c47051da3862eb0e4d7db70aa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/session.php",
+    "sha256": "64272cfbef6f47c65bf857f1c5b1e853700c0d0278de46b86663fd83ef4aeed8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "config/storefront.php",
+    "sha256": "41d6208144b4eadccdf62b58a1caab9840f5214968488976c8ef6444b1259946",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "config/thermal-printing.php",
+    "sha256": "8f6b9eee3c20752462b3b0be71deca7c82bbd8b7260a094b1e35297bcdb949b9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/0001_01_01_000000_create_users_table.php",
+    "sha256": "10d79883bc08ce46510f9ad8b1830b4d06d586dc56ae2c8bac3b3e491f69a90f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/0001_01_01_000001_create_cache_table.php",
+    "sha256": "fbb4665e5a977e71df4e74ec75b3c06ca4f17ad0de7138fe9786639189978e77",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/0001_01_01_000002_create_jobs_table.php",
+    "sha256": "df4910687180313a14a3f96a8bddd808ae145ed1b107cd772caf865c0dc2b746",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_100000_create_companies_table.php",
+    "sha256": "c983088db974c2a7756cdffb6a71f018c187d676b95275962cd9ee41106f00aa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_100100_create_branches_table.php",
+    "sha256": "339e28769dc63fcc7e8c796d6efcdae1ab5be90b0a10c2371e93eaa6c76e60a1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_100200_create_memberships_table.php",
+    "sha256": "b9e9c6e450cff49d0e811b262c749a0b1d5202643a1973af38d302425a6a711a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_110000_create_units_table.php",
+    "sha256": "cce662ef439665a1f8410c020e406a6210ff13a07ee1f4da6a1d49607ec1ec3e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_110100_create_categories_table.php",
+    "sha256": "6a47a75440f5b0d8ae252f435639fc71579f0efa9c40bc5b108a3ecb29ebff22",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_110200_create_products_table.php",
+    "sha256": "1e5600a989dc54774dd0393a083454dcac273465f27f21eb70af981e9601792a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_110300_create_product_variants_table.php",
+    "sha256": "174cbee8227977cd14457f02d2044832a03fb1e8509ee4ea28db539f1d1daad6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_110400_create_ingredients_table.php",
+    "sha256": "ee93b3567ee587c7dc0f619958bc7341ce3d12337f15a97a9c32c1c62d01c15c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_110500_create_recipes_table.php",
+    "sha256": "609863dbe89e6a768a4b4af786bf27c4498c21a397457cb30bdc34d4fc51cfe0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_110600_create_recipe_items_table.php",
+    "sha256": "9af21e2b4d11f9c573597b7545846879d237153c44443c022799c1e5138fdd87",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_120000_add_inventory_company_constraints.php",
+    "sha256": "f9ffbf66abeae2d720a6e61e15173c3c5f8e4cce1ed9f3f50b3d4ab93556292c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_120050_create_inventory_items_table.php",
+    "sha256": "527215c2509754a66ac90b8a83792878f7d015cc38f74a1e1ffeb8c3dfb6fd74",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_120100_create_inventory_stocks_table.php",
+    "sha256": "c7289f95c9321c49260fc34d14204b9eaa9589ae7474e72e640e09a26e1f7a56",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_120200_create_inventory_movements_table.php",
+    "sha256": "820a392fae02138ddcda491462d1035b0bbc204708818def8a579e17d0addf87",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_120300_create_purchases_table.php",
+    "sha256": "a388adc6a6d8816524c6efda2759ff20b57dcb728951aac1e934da68984af8ec",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_20_120400_create_purchase_items_table.php",
+    "sha256": "93da4ff27a30ee32df8466b344ec91cdf0065e5c294bbd0d14f9c835c1584b50",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_23_130000_add_sprint_four_inventory_fields.php",
+    "sha256": "295e7abca092a1fddd28633404b6a535c79af1452bf79fe47f7dad9ca5eb7c91",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_23_130100_create_inventory_batches_table.php",
+    "sha256": "a85295de58f6dac81e435cbda6d72d72bcdeeaad4af4c958254c7c8253aa3c9b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_23_130200_backfill_existing_inventory_batches.php",
+    "sha256": "243934ef8106802f05c42d5a989a8c1978e3fb08a457d35610be90abe57c3695",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_23_140000_create_restaurant_tables_and_order_sequences.php",
+    "sha256": "b0d92bbe4070acf0a294ec2acf95fbdc22665de6e8f786a2f385613ab7d297ba",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_23_140100_create_orders_table.php",
+    "sha256": "b21e16a15418c90b5a6951110c9ba17e27340e79a650ae5204b9263276709a4b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_23_140200_create_order_items_and_inventory_reservations.php",
+    "sha256": "0401fca0abc862fc2abbddfff0b1863bcff0d294939ca445ec672f7fc09064f4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_23_150000_add_kitchen_operations.php",
+    "sha256": "2752ecab2c0798b76cf9a28b7be8381dbe9b88293b10e67f3366a38f87cfc925",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_23_160000_create_cash_and_payments.php",
+    "sha256": "51c26152c8b276013817462e23e6b3667344aaf5418ea3f4910e7fbb07643983",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_24_170000_create_pizza_compositions.php",
+    "sha256": "8785b2cd4873223ce837f2c9877b37eaf67d3de0eb502b85c1f1e91846c6d19a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_24_180000_create_expenses_and_suppliers.php",
+    "sha256": "0ac8df932dbef20249eee637ce3e5b9a10286c4143dcacec431d8de7e677b719",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_24_190000_add_cash_shift_handover_and_owner_withdrawals.php",
+    "sha256": "9d94948e744cb4aa1154f01ea80eead28dc0b93389651907b0b0814135c3c1d8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_24_200000_create_printer_settings_and_print_attempts.php",
+    "sha256": "847139103ba741e9da0f230d77c7654606b7c777f1e2210d01420f3f759da8cb",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_25_120000_add_membership_permission_overrides_and_cash_closing_details.php",
+    "sha256": "7026b3880edc4bf54ffda443244d13c8a28bf8affcaeabf08c451cb7f29d2020",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_26_120000_add_remote_print_agent_queue.php",
+    "sha256": "3821006d6668d3f1754156e450f1370ff9858c7ab59937a7b3676f3401471ac6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_27_120000_add_topping_catalog_to_modifiers.php",
+    "sha256": "95163d90d4ff6f7624a328c4cd7999fffb77e06d2bdf48d0ba3a15043c221903",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_29_120000_create_promotions.php",
+    "sha256": "e964951557e5abda33656b7671546fdfa4b35f8da5e29086f476c069e8d25d11",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_08_29_130000_add_sales_flow_financial_snapshots.php",
+    "sha256": "e8c059f4a650de89b28b9f726092f328b04f1e831a60b3fcd0084c2e49c9b346",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_01_100000_create_internal_preparations.php",
+    "sha256": "3a4b5a9dd8f563799406ed754250e391a0a248d4ee1b8d357aae14796c0627fa",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_05_120000_create_cash_session_transfers_table.php",
+    "sha256": "b62ec82b615565135108f738433f615b71b66fa92aaa3c9aaca8e801bc9a71fe",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_09_120000_add_operational_number_to_orders.php",
+    "sha256": "a993f4958bbccd332b3c04afaaec5d4d890b097f9f70a2302a67ecd17c2fd88e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_15_120000_allow_standalone_extras_in_order_items.php",
+    "sha256": "4b3af45692cf938d1dae5ae676c36343db4e13894500dc40fcb21c5f6a4f95ab",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_15_130000_add_cancellation_audit_to_orders.php",
+    "sha256": "cd0671cc665184911f0154487bf5ebfddc46f3ee6e11ba5ecf1f52271d3cdda3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_16_120000_create_user_access_logs_table.php",
+    "sha256": "429bf8fe98582c494e8456fe60f999048e51533f73f82a95938ab894121700b0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_16_130000_add_cancellation_audit_to_kitchen_dispatches.php",
+    "sha256": "3906f42b04c3491ef63c75402b62235926a264711cdc52892291b58c12cc5853",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_16_140000_create_order_cancellation_audits_table.php",
+    "sha256": "fd19cdaa8b79cb8bcd33791312d7cd0da35a9ba3cc6e047d848b09c46ba71d75",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_17_100000_allow_repeated_order_consumption_movements.php",
+    "sha256": "36dd3671f8657cec5165212d53a052748edc5c8f37c6bde5386b20493dbef6a2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_17_110000_preserve_order_cancellation_audit_cancelled_at.php",
+    "sha256": "dc9e098872054a819032779dab3f03de22e3ecad0fc4a417a7e85c75f62cd0a2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_09_27_190000_create_promotion_selection_groups_table.php",
+    "sha256": "f536dc45be7b55b458842a259542a488523305b689cc47ac3fe2e712436419d2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_10_120000_create_internal_consumptions.php",
+    "sha256": "a56a327e88acffbae08f0541e9f2fa6d47452d523b9f068017a9bfde89a0bbe2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_11_120000_remove_automatic_updates_from_internal_consumption_timestamps.php",
+    "sha256": "561a6d0ad3ed0e60124472c2294bcf8b13ca43248512557522db051291a4dd59",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_27_120000_create_dynamic_qr_intents.php",
+    "sha256": "e779b218faa975345df85b942e362ecaecf50d0d74ac72eaa38bbb4122839e66",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_28_120000_create_bank_qr_diagnostics_table.php",
+    "sha256": "6a6eead187ed0f361007fd4ab735ca96f065acbbc0237464aaa3eb187f4348c3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_28_130000_add_original_image_to_bank_qr_diagnostics.php",
+    "sha256": "5970e7fcd92cc439fa4912030b6291c9dd240bc0b8b7e2d0ca571a3af41eff76",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_28_140000_create_bank_qr_reconciliation_evidence.php",
+    "sha256": "41ce1c9f87e333917ed06c89d383c9b9f45983f37476bee779ea6a66a48f7247",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_28_150000_add_bank_qr_configuration_metadata.php",
+    "sha256": "4e9a68eef97fceb0001af0ebd784756fb9a3c6ad74f1656a7b08cbed28d44549",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_28_160000_allow_independent_bank_qr_diagnostics.php",
+    "sha256": "53a8de9170c43ed3d8c97f3e0bd40407a84bfeb6d7127cd56022ceaf983fe41e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_28_170000_remove_dynamic_qr_expiry_auto_update.php",
+    "sha256": "821b4eee0c20ee5062266b277780eb368cab17ce5ddc86c4871efea00af4697a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_28_180000_create_bank_qr_deposit_evidence.php",
+    "sha256": "110c6cc4ee328288559a207ef261b24aec2e1ad4287d5e0effc1e3d34a588745",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_28_190000_add_generation_phase_to_dynamic_qr_intents.php",
+    "sha256": "dcee97553348f9aa3c9531ba3b5f7ceb2f4034f744c41d42a75b94d2d56a604c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_29_120000_scope_bank_qr_deposit_evidence_to_intent.php",
+    "sha256": "6ba9ee6e28ebc3fe7003757309141241ec9e38b4a7772ffd31463d118d2e03eb",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_30_120000_create_order_delivery_charges.php",
+    "sha256": "003f022041817c737363615e72923d45a6a49bec05ea7aebe9a5f74bdad03d7c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_10_31_120000_create_dynamic_qr_notifications_table.php",
+    "sha256": "83a342ef6023f4ad9479fdc27c69ec18f40c56cdee2e7f92dcef5d0a2617969c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_01_120000_add_takeaway_delivery_and_deferred_kitchen_print.php",
+    "sha256": "4fd765a5ebf0a0494d9867bcdea0ddbfa9ed7d963e7350f83f79bc2606e029ad",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_08_120000_create_financial_payment_attempts.php",
+    "sha256": "f00bbfff22a591d5c59c74055e62ccaa760d40303be812c1df6500aa8f22fbd9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_09_120000_add_order_financial_version.php",
+    "sha256": "db220283756121267f639d022f455a5152c362ea31d65d05190ea632e388ce0a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_10_120000_add_image_path_to_products_table.php",
+    "sha256": "24345d50426e2a71b3266e99ba4fffd5383fff84513ab6190fb1e2200be87fef",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_14_120000_create_online_order_requests.php",
+    "sha256": "42ad53917f4e2f63fa17d8db9831046fa1bcb88d9a5f3fc8238882930297030b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_14_130000_link_online_requests_to_orders.php",
+    "sha256": "bc0dbdd93b2a793d2fe0b565231462b6bad7bce8a46eb0c252f9b137ad1dd9ec",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_14_140000_add_online_item_promotion_snapshot.php",
+    "sha256": "ce15323a83ec19363c33f3590133d616b57dd70fe2163584d98f40ae75bf7e85",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_14_150000_add_online_legacy_review.php",
+    "sha256": "df34e93347cda19ee27ecae3400bad3a77b60b61cacb610e109b136f4a8b138e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_15_100000_add_delivery_to_online_order_requests.php",
+    "sha256": "e056fce71fcd7736657c6c1018f6da5e586ba8af8236b8dc1c69daf69de0de69",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_16_120000_add_online_payment_preparation.php",
+    "sha256": "ff1c42e6c5a4e79ea8a3f3c81c6c020c363a8495616eb844596bc6f76813aecc",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_17_120000_create_online_system_identities.php",
+    "sha256": "2a3bc5f7081d91c96291b1fa3d91579ba8b1288e08db5c4ecb22e7641822f70b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_17_130000_create_online_qr_operations.php",
+    "sha256": "270193e8084bae7f535e9bb04187cb627860de45187418c5d5cad5a239ba66bb",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_17_140000_link_online_qr_operations_to_orders.php",
+    "sha256": "048671b90f06e31d731f364394a51897806151b06968dc5fb49939a7fcc52f1d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_17_150000_link_online_qr_operations_to_intents.php",
+    "sha256": "b1646d7e542d0d42ed4356bb827fb6da018d41e48446873f896b9ffbe0f08e68",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_17_160000_create_online_qr_resolutions.php",
+    "sha256": "a02ae86772010961a06fda5faab8a667138a02b53707f36d6e286f9ad88349d4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_17_170000_create_online_qr_dispositions.php",
+    "sha256": "0da4ddb5b9f767913c7778baa5bd274257900b47496990d603b74445c7e855c1",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_17_180000_protect_online_qr_dispositions.php",
+    "sha256": "62ee4c565aa5784ea5a1cf44ab02f2a03fdf41494fb64fe77ec1a195b7ddd711",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_17_190000_create_online_qr_inventory_outcomes.php",
+    "sha256": "27508c7c91a5150aaca3cfe5c3cb7af94bf5e4923dc46dceaf2e7a169bcae3c9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_18_200000_create_bank_qr_observations.php",
+    "sha256": "925f81c1d2348aaaf090f7fb99eb102329446379c3b602d462d859156e4e74ce",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_23_230000_add_delivery_quote_to_online_order_requests.php",
+    "sha256": "9bf90d18cb304d7d568e34c14d8fc92007ae2e893bc0ef6bede04ee43ae95d34",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_24_120000_create_online_checkout_guards.php",
+    "sha256": "0fec7b3ae4a620991bca879b6ffc5efd8ccd6bec38b8969f9dfd5bf63017d3d8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "database/migrations/2026_11_30_120000_add_recoverable_checkout_identity.php",
+    "sha256": "093824e654e522f8a4e6eed6211f089d5e50ebb1f526f6b0eb8a93e68bc83650",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "database/migrations/2026_12_01_120000_create_online_commercial_versions.php",
+    "sha256": "1162f3b44ec005f305e523aa02f61e683b82a65bba3255d4cdc91ed2500ee73a",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "database/migrations/2026_12_01_130000_create_online_legacy_classifications.php",
+    "sha256": "98d62ecd0d821cb8a68f0f704e03d15961f3e3d2ac4e6ff64e7a94c592c6d26f",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "database/migrations/2026_12_01_140000_protect_online_qr_resolutions.php",
+    "sha256": "ce3047d0a1043ea676d8ffd936df0389d3228ce5413bc1bb36952b85f951e67b",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "database/migrations/2026_12_01_150000_create_online_unissued_resolutions.php",
+    "sha256": "72dc061f5a8a238f8abf17efc510c6e614003aff37fc8070800240e47b44265b",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "database/migrations/2026_12_03_120000_add_configuration_to_online_order_request_items.php",
+    "sha256": "75092f2986ecf2a63042a3c6493a9b53b42369e25a9cf80edf5fe0a504c39fa5",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "docs/siteground-instalacion-pruebas.md",
+    "sha256": "d4204a4af0d7bdbca7876904f9cf31258833dbddddfb614568af73d70284f8e8",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/.htaccess",
+    "sha256": "b7e379c77639fd56144947dbae84c84eb466d9c686ea81f2f013ae85421da923",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "public/build/assets/app-BIt1KDCN.css",
+    "sha256": "daa2af1880e73a66dca35d36291b3771ebcf698be9d4d5e7292cdf6d1c408575",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-BQjahKYH.css",
+    "sha256": "0f196c5926755d97d4c28a5850c7edd40e0a2781058ee90de7f4e5c8400612cc",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-CEkv_ZuN.css",
+    "sha256": "2f031f32d4c7c0e1485acce13fbf28650874f5f974454fd3622be40683597f98",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-CN2f8Qab.js",
+    "sha256": "abae8065861daa755103b9732e9fd96d0667ecdfabb2d10256658f3bb3f96ade",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-CoPnMpgI.js",
+    "sha256": "41bd0a86605dfc23e829f4ca08699026cf10d8db47d2877b8cb1b5ab9b33b227",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-CoxYEZ3T.css",
+    "sha256": "7f2c81ffb682a9ebe75b0f0acebc512868f294fdbcc3e1d4317ac6d3d5b670b9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-D4S1S0-F.js",
+    "sha256": "abc1138c15a58e9c279cdd9441a42b2805a3519e7d81ca63172d148b0642994c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-DL72G6ne.js",
+    "sha256": "1606a49c68d1cb7e1e9343d47555644be75cd4418700e26c6c8ac4cbd109becf",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-Dn_hC1_5.css",
+    "sha256": "d249da0edd88682f8e6d9193b9bdabf78e61bc21133fc1ecee27aea27842032e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-HsVDOFqb.js",
+    "sha256": "05ee677b28b05ebb4bc3613b36484db22cf05a501b5c892820a375b96af89c5d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-jOxMkv14.js",
+    "sha256": "d998e01818fa0df6135f3dc5ef24852eb1ce3fc93e87bc3601c33f610ed83225",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/app-rww4T21R.css",
+    "sha256": "f7eaf3901ec8fe52788092327139b49dc86d17565bf22986bcdf4db87fb1223a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/fonts-aQ6sSooP.css",
+    "sha256": "22781ce127bc670e5c327ec0fb72505874f19d15c63e9cb78ece680ca038eb86",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/fonts-C9MNnjVw.css",
+    "sha256": "3846a9bb60bfad92960eadcccaf0b4e129d74b11d48791506c8d1a827a385cc8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/instrument-sans-400-normal-D1W7dsQl.woff",
+    "sha256": "797bd3eaa70edbd4757650ab44dad75fbfbfdf18bacedb4b71022c04621d30ad",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/instrument-sans-400-normal-DRC__1Mx.woff2",
+    "sha256": "9a91efaa3599a6ef01b2f49e9ec670e3a2f39baeef09c73198f1052cf3bb0850",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/instrument-sans-500-normal-Dk9ku72i.woff2",
+    "sha256": "9d3547da16d950d12a677c772a3ff9b69846e60e7dcd1b5efd540993f7286532",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/instrument-sans-500-normal-Z6ESRlEs.woff",
+    "sha256": "bd6a8dc8b0dc0cced0c32d3eda93f0e0e82c58ddefea8b53b3307b0c48da3089",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/instrument-sans-600-normal-B7fBEWYG.woff2",
+    "sha256": "efb770916eda95a0e31d80cccde9651d4e8617010b21220e9f227c4820d675da",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/instrument-sans-600-normal-B9e8oLYv.woff",
+    "sha256": "9b4ce1f2b26be7cb087fd87d6f99a202136292ec820af75bd38ab9e53895cf28",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/layers-2x-Bpkbi35X.png",
+    "sha256": "066daca850d8ffbef007af00b06eac0015728dee279c51f3cb6c716df7c42edf",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/layers-BWBAp2CZ.png",
+    "sha256": "1dbbe9d028e292f36fcba8f8b3a28d5e8932754fc2215b9ac69e4cdecf5107c6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/marker-icon-hN30_KVU.png",
+    "sha256": "574c3a5cca85f4114085b6841596d62f00d7c892c7b03f28cbfa301deb1dc437",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront--8g5spbg.js",
+    "sha256": "36e0be7cc2fd3ebfe77769ce96294a5d5bc8d0db93bb4d44ed8929ce3312efb5",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-1DTFk8zz.css",
+    "sha256": "13748a8189dc8c690fc902a1682d30ba289721688f32df4f2459a36de8e383de",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BctczEw7.js",
+    "sha256": "b88516527f4af9d1a6187d0cd4fefc86b72da6f850db699b70b5b230f2b2459f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BeaNJsNe.js",
+    "sha256": "b1c588ff92297c07944fbfdfbac85d000213f3240e4e51745d06a4cd5a9de9f2",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BfOxt5RX.js",
+    "sha256": "22e22f8db9adf7fbf045617481341e9e07a7a1afe3158fa40026d139181a3be6",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BHH9MN_F.js",
+    "sha256": "8a04b077a3d6ea9be45eede914a3442046140e475155d7be652bd7143809d77d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BmSiB-Ys.css",
+    "sha256": "d5850cc02e3b385c6cec151818aef0b6b1b7321d64f395dc2ec916f5e67b0a36",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BPgkh-YC.css",
+    "sha256": "bdd514bc125d3c85b297b6fb72166db5b018da1a6ffb3e550a03aae0c3dfe425",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-Bt7WIJNz.js",
+    "sha256": "8f05944924ac0c977d8d084902722437162de928c6a522415e4f9ad738b9967c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BTCKw9IH.js",
+    "sha256": "ff9c8f1f1438aa33e6c327d8cc0023f24b9778272180a81ac658e50a35725955",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BtU7482M.js",
+    "sha256": "9f323421aae7859b1c6a7b28cdbcfb692a7246eae8f58f1f5bda5d4bb5d5a588",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-BZYztdiF.css",
+    "sha256": "8f4f2f580dc6aba551a0d7668fd3458eeedf154f9ef564a54646849fa57ba9b0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-C1Oy_0Ws.js",
+    "sha256": "12c2aca223a8832155e78a15f525aa106e4eae15da8f1cac0df97bfb99cbd5a0",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-CaTGJrq3.css",
+    "sha256": "00236725912de63366fc6ca1574d73d9245573d412f93f840ac2ab32517ad1fb",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-CJpbuhp9.js",
+    "sha256": "47e1ce726e6987d905a7448b898fadecbeded3f755a311b0ec1083d30dbdfa4f",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-D5OpfXTt.js",
+    "sha256": "9d8009e1b2de11be6ad40d8784dc428778d5a8ca2ede1099eec6b64acff23f60",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-D75GKh7s.js",
+    "sha256": "95dceaae4d065e8bcc57aa60cc3534fa62ee3350ab5752530f2153fb0a7fe3fd",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-DC_QeNr2.js",
+    "sha256": "d326d19e7a23e8fe995facd3aa012c1942a772e82d70a01662d4bdab1b34b09a",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-digb7Yn8.js",
+    "sha256": "2bbe31923a4cd0bbc0020e461c4e6aa7a4bfe74de94a5eda66385bc784c25a57",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-DoywEuoW.js",
+    "sha256": "06b119565d23295101fe5e49dc12a73f734b4c22d833b50eb0267c97020abc04",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-Ewovyw2T.css",
+    "sha256": "ca8fab55a17b21e72edf1d4eeae09594d8d840597d2776df88bc991cdd56738a",
+    "comparado_con_arbol_original": "nuevo"
+  },
+  {
+    "archivo": "public/build/assets/storefront-FM1zHdmq.js",
+    "sha256": "4fd7bca81447b6bd4a809b0503b4538e931c49f97da4234cb2d903d6fc0a945c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-p5NJc3S6.js",
+    "sha256": "7e72fe18d680f6caf172b8af59a0971ace1a25d31dcf4376b1587b9b168bbd80",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-xLZclLsg.css",
+    "sha256": "ac17a96ab2442af4eb7268c39b85adc6065d0b1442b7541f0d3fe5b8e29f5c9f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/assets/storefront-Zi12pTil.css",
+    "sha256": "9c660b9cfbe7b1d3b78299a47149b92d885bae6633a5a654e50977598abc639d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/fonts-manifest.json",
+    "sha256": "a59c068b9ed81f91edb7044f671ec994a8e09d49dc45c4379b562b6a91a9518c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/build/manifest.json",
+    "sha256": "9cd9e7cb9d18b249edf9fdf2bf1899ead37de6bc1fb96145b316f9d2adec794b",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "public/favicon.ico",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/images/product-placeholder.svg",
+    "sha256": "09384ee28ced4c1b65e321fb20542e1337ab3bd9948e7ff9d599ed200019f6e7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/index.php",
+    "sha256": "eba77cba39695b6bd091fe5211d481f7ebb2ce2d8d26230b5a609465d0a4aff9",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "public/robots.txt",
+    "sha256": "e5c4b84484ee4216e9373be99380320c25dd94805f99f0a805846f087636553f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/css/app.css",
+    "sha256": "add0a2d3dbd622bc5ab62f30e960155107beb0a1cb044e20dbd2578e85d53608",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/css/storefront.css",
+    "sha256": "f81fa00fe76448c0857384350942b47b6d47f1b79a9015b00f926464a1780e1e",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/fonts/instrument-sans-400-normal-D1W7dsQl.woff",
+    "sha256": "797bd3eaa70edbd4757650ab44dad75fbfbfdf18bacedb4b71022c04621d30ad",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/fonts/instrument-sans-400-normal-DRC__1Mx.woff2",
+    "sha256": "9a91efaa3599a6ef01b2f49e9ec670e3a2f39baeef09c73198f1052cf3bb0850",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/fonts/instrument-sans-500-normal-Dk9ku72i.woff2",
+    "sha256": "9d3547da16d950d12a677c772a3ff9b69846e60e7dcd1b5efd540993f7286532",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/fonts/instrument-sans-500-normal-Z6ESRlEs.woff",
+    "sha256": "bd6a8dc8b0dc0cced0c32d3eda93f0e0e82c58ddefea8b53b3307b0c48da3089",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/fonts/instrument-sans-600-normal-B7fBEWYG.woff2",
+    "sha256": "efb770916eda95a0e31d80cccde9651d4e8617010b21220e9f227c4820d675da",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/fonts/instrument-sans-600-normal-B9e8oLYv.woff",
+    "sha256": "9b4ce1f2b26be7cb087fd87d6f99a202136292ec820af75bd38ab9e53895cf28",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/js/app.js",
+    "sha256": "c466edfc68e90cee28b2fce0f4cc4563266e3475d42121d734e6a4c5446ccfe8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/js/bank-qr-diagnostic.js",
+    "sha256": "eb9f16658743cd01e2c2f017d0c1d7efea993f5c1736f9e92bcb431414a5a500",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/js/cash-availability.js",
+    "sha256": "076e3a9d4b90e46727fd57ee2ba2284f0e144f92b9600fc3a4bf99010f3875ba",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/js/delivery.js",
+    "sha256": "01ccb65c94edb3b44953a344337569f5794a243e5195fd940af8519aa490ee86",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/js/dynamic-qr-notifications.js",
+    "sha256": "38a688794b1603705f4b44a74102c3441a088f103ef0040d453eb22018257ff7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/js/dynamic-qr.js",
+    "sha256": "189e692498329cf48b5675c4488c291dbff5a74fa1946e8ab8d4a833a487cc2c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/js/financial-recovery.js",
+    "sha256": "f3d74ba95cd765c999d7b4f4503c315b434427bafda0529362cf70f34888731d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/js/storefront.js",
+    "sha256": "e0da675347f1f2806c3d1b5060a566349df17b647628d37bdbce3621aba17ca0",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/views/auth/login.blade.php",
+    "sha256": "c8661117b69a0c88a73f1b6bffbe7548931ee847e5c79bd8fc96864a5e6e6d58",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/bank-qr-diagnostics/index.blade.php",
+    "sha256": "3a9dabcd0d174bad98156bffaf96690c1dd7991f826618897908d641b13557da",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/bank-settings/history.blade.php",
+    "sha256": "1683874b28ec36f02c0ea67c0a6ad871905664c295520fa5946b58091227bb4b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/bank-settings/index.blade.php",
+    "sha256": "bcaf17ea547961ac6578da5fd81ec57a37f1b1bb1f6da4773d90363461c38a83",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/cash/index.blade.php",
+    "sha256": "4ae744a71d867932464aa9fb0b4b0649d5dfa7947b1490639ea252a5c8394d76",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/cash/open.blade.php",
+    "sha256": "6ab58cc9bb220a4ad3a9b111727a12791be842ca118dcb012ec122844f64314e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/cash-registers/form.blade.php",
+    "sha256": "d1db0fdd32906e85d72b7ef34d4882e5ad01a8e7e28c48ca5eacec80afaf5947",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/cash-registers/index.blade.php",
+    "sha256": "9131ac5685f17f6163bb6a6ca8a2b9a7509298f64a160a3da7652db64162167b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/categories/form.blade.php",
+    "sha256": "e20c3ddcb876fabf0f2bad0b604e7f1ffd543bf3513aed343394840bcd43f91f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/categories/index.blade.php",
+    "sha256": "c7f6fa72318873a6acc2dbc92c7e052353af0d305dce59f25e190bdd717ab031",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/context/branches.blade.php",
+    "sha256": "1b49097b4b5bbc4cac1e703e27b18fa62a5de4c7c317cb6cf1d620dde78bc369",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/context/companies.blade.php",
+    "sha256": "995ec1ed171307e6b622a35e7659fd22bcb06c0097adfd8b52ac2ea9515efe4c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/dashboard.blade.php",
+    "sha256": "4b3d2cc155874875214e48138aea0ee61aec767c3e8921c0a77810e95fe9ae64",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/expense-categories/form.blade.php",
+    "sha256": "880da643187ff37dfe772eed709e90df5253e6182547da5cdd525d92f7f2a244",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/expense-categories/index.blade.php",
+    "sha256": "00f665a284cdd83bb2845e55df0c8fe9625635a6f76f7d47f25cfeec8a9f46a0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/expenses/create.blade.php",
+    "sha256": "0d57c612f88193c46c07a399375d98cb557bb9701b83832cf55fa76131e88cac",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/expenses/index.blade.php",
+    "sha256": "699367073fa0eb1882f4dcb053fb1217f24764f6dedab96f8cfee6a1e6b13c3f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/ingredients/form.blade.php",
+    "sha256": "948956f75d06b6a5abe2543f82bb166497763f6585641465fcf06c772d4da060",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/ingredients/index.blade.php",
+    "sha256": "e2d9149d0761923b165a7df5c3bacf9d5068ee6ef1379baf954caa0140177c83",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/internal-consumptions/confirm.blade.php",
+    "sha256": "e8b5fd4ebd4c0d06cb3bf94f6e58397b4f32e60160afafdfdbac5d6a90554214",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/internal-consumptions/create.blade.php",
+    "sha256": "74d1837cfdb391ae320eada2d7da5b242650db099adf77ee7b67353ef9da4beb",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/internal-consumptions/index.blade.php",
+    "sha256": "10187eedd51bd03bfd53bec0587d14c9111a509b63fd46fafe87ce20df928d5d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/internal-consumptions/show.blade.php",
+    "sha256": "a471822faa70bccbe5e5c1b38f7be235e7e513e438c5b258fd06a191a3a33339",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/inventory/index.blade.php",
+    "sha256": "a62cc755e1efd6d9b0496f9231cb73bbbc600b36c61749266191d6e41c9ef9c7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/inventory/movements.blade.php",
+    "sha256": "8d740004bb63a16aea46ff24d1fcad465cbf5900e7ed9e41e7349db3c7952488",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/inventory/show.blade.php",
+    "sha256": "2bdcadabd18fc78843809d5bb21182c01ee9a1d8020736860f2d5bd15dbee6f7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/kitchen/index.blade.php",
+    "sha256": "fb966c14ad4bc6c02b56ea05be87745d486202bb353a08557c70ff5cfd2e8750",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/layouts/app.blade.php",
+    "sha256": "e58fc05abda8fc0ca8f7f9687ae6d951a11f3b50073817014bea443fefbe1a0d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/layouts/storefront.blade.php",
+    "sha256": "32a84c458702b36dfaf2f92a02c2245ae06514669fd48a6a7c8d3134130ee3ce",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/views/memberships/form.blade.php",
+    "sha256": "0ab823fa21ed4551691a773a0e23977783d08733ec1477a78deac63ae361d35a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/memberships/index.blade.php",
+    "sha256": "de4a4d3a5425cb33076e310c6bee2ec5950bafece788713b97be31633a768594",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/menu-availability/index.blade.php",
+    "sha256": "5532c8a969f46d6e66a4a88ea5fac6de3ecc7ab48fb6421d38bc2187f0c92184",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/online-orders/index.blade.php",
+    "sha256": "4c70395346c23cd77f6f5804a52957e0483f62ebceadb176896a1d2db2aae253",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/online-orders/show.blade.php",
+    "sha256": "86614eeea7dd438d8fc452fbedafe2e344d6569ff89b5907ff8e9ecc8d58362d",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/views/orders/_at_end_payment.blade.php",
+    "sha256": "5012561d4d474c6e641521721a049c413a441eddef7bd2c698b048dd9ae51f7f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/_cancel_modal.blade.php",
+    "sha256": "367eac62128b70f80cedfe8b05aa0550869260f38ecc41579653389b7622e293",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/_cancel_paid_form.blade.php",
+    "sha256": "f4bf4dd80c795b9d87face020caf11025ccc2271074a7ed990d726e75a1ec9de",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/_cancellation_audit.blade.php",
+    "sha256": "3286fcb6d670b44e58d4774243334c08cffcea9f6381084332f71404c34fc8fe",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/_dynamic_qr.blade.php",
+    "sha256": "1016d059cf6c9a89d7be2370a7da9365f58fe649ed84be4141ae86d9502c538a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/_history_modal.blade.php",
+    "sha256": "48227f54479042d65bcfdb36e34ddc7e0e386f2824fe2681d4884b419c4d6fd0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/_paid_history.blade.php",
+    "sha256": "f5e34ccc8226707709aa2e90db3872c7a0bf08a5a51a9b85d7b0f4dd2edc1b60",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/_per_batch_payment.blade.php",
+    "sha256": "2b196f488647b2bfa44dcfa9830a341a59f11c43d52afc2d4177418b2a29011e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/_promotion_composer.blade.php",
+    "sha256": "eb4b8b26fed49eeb760bf8f13a1c5e1515a4c698f13c3324362a6c9ca8a18778",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/checkout.blade.php",
+    "sha256": "1ea241f61230791282e93075829bc0caef5b9620ab5e4f7a4293a3533b34cb0e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/financial-conflict.blade.php",
+    "sha256": "fb2303b30f11d77b1c6c89ad8f99a2fb4ff2e580701dfeeea0ab5bc5ae02193e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/index.blade.php",
+    "sha256": "0346e59a747ef295b5f0a97dff5a15b608421c6d27edf84e5b9a45b799aeca01",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/show.blade.php",
+    "sha256": "fe5f4c66fd0c58ec4ecc80bcab96ec4de225c328e03bd0c34eb0e59ffc425d18",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/takeaway.blade.php",
+    "sha256": "a003e2951d2d9014d6404986dbee3887eea8f33bc2ec849444fa5db58117804b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/orders/transfer-cash-session.blade.php",
+    "sha256": "a0802ab85836772090c8dc72f658d0d1a727b7a158cb1c316e65abcf7ac2a1a2",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/partials/flash.blade.php",
+    "sha256": "feca8677cb886f675ea84b0da2728c05df87327deb652a9641490f640d71e57f",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/partials/nav-link.blade.php",
+    "sha256": "eec78d3312bd4b25d01e0d884497d55a4ec033a6d8ab616c201376d2afd0f00d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/partials/sidebar-navigation.blade.php",
+    "sha256": "91b69c50bb78607925beabe2e602442428ca7e2fd15832fb6587d842ded3ff8e",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/preparations/component-row.blade.php",
+    "sha256": "8927f2f77389281a893ade24531198f090b475032ec13b8e5de7c300b8406483",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/preparations/form.blade.php",
+    "sha256": "aa558455f0a22d335c2c4d54561cc307ac829575ad2272c373a5f365988c344b",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/preparations/index.blade.php",
+    "sha256": "342ce551535c1221c6566cd03223ac11d6f833a07433273c49e0c1c6bc798959",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/preparations/show.blade.php",
+    "sha256": "713245de9d232f87d28d1d3205fd4b1628297fc2eb872630d38663ed0b9afc6d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/products/form.blade.php",
+    "sha256": "79272d3f8fccc7f0c1bbe51d20a7c0e30684f12238cb57e841b9d3e506610519",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/products/index.blade.php",
+    "sha256": "b406f441dce9bb840d69d3f993813caa2682b65c506a0db6620f593e156493fd",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/products/variant-row.blade.php",
+    "sha256": "c72627b9299766f6ef5a9a3b95d046427d5a836795dfb481ce2209623608f2e0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/promotions/component-row.blade.php",
+    "sha256": "8f60b2a8cfbb5bd71d10ee419a67e7e7eb3a1005eafa7b34a5556bba6ed47482",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/promotions/form.blade.php",
+    "sha256": "df9f6aec65509fb2fc3f55d916222b3fd11687aea9758d4b7d3c7df42ce4f6ff",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/promotions/index.blade.php",
+    "sha256": "2ff2203c5a267b6e57d286b231f175c3c9e6c60addbf45d3abd4c1e60aa35d78",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/promotions/selection-group-row.blade.php",
+    "sha256": "d66d1fdb96fa994315b309082a4a39fd9ba8432e70c7b87986f03e084bf84200",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/purchases/form.blade.php",
+    "sha256": "07eaf6279d6802e28d1961a630c5f7caa58e01f059e5feec6485b31910e95e85",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/purchases/index.blade.php",
+    "sha256": "ea2daa862b66cd87e7a1ae4d962f9a3d97ddd8be9cb8a816631d03b07e55a023",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/purchases/item-row.blade.php",
+    "sha256": "dd9ca19f96da874f7190203c31e5b53372eda86646c3997e7260038da6666147",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/purchases/show.blade.php",
+    "sha256": "e56b9c18b5d477d6b7dcedfe692433177e744365d81e40fcbad3825971fdf6a3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/recipes/create.blade.php",
+    "sha256": "25d036382173bb553c8210bf9909311887ef063d70f0c49d3e6babc0bfc582d4",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/recipes/form.blade.php",
+    "sha256": "bbe0c7d5a51df618e2a184a95cbe1922e64c992f6a12043fda349217c19d9c26",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/recipes/index.blade.php",
+    "sha256": "c9b61731fc051e6ce402dd6adc4e59bcfb97885d4f016b4493640cac5bbd55d6",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/recipes/item-row.blade.php",
+    "sha256": "db10b267d25388c7a1c8371a859c4ea1b57c8b825e14eeea46f3d1384f5b9601",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/reports/cash-detail.blade.php",
+    "sha256": "f872e792de599c3279ccdbafd5260eca9c0f994ead0ed2b6a91aa08c155007a8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/reports/index.blade.php",
+    "sha256": "4187f0e0f66dcf61552dce9b73ee9c8eae9965a315c044d1ab8f5124877f4157",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/sales/create.blade.php",
+    "sha256": "8a4f0c3e0be62839b54d53e41e72224497891b2ad7b92050f5b8b5545dafd940",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/settings/edit.blade.php",
+    "sha256": "63eda718818892424f08d913c19f9e176d61c96717247dfa5e4b07b57989b28a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/storefront/checkout.blade.php",
+    "sha256": "13626e9e0504d582240b1f32ba7e9a34b1181306e3b01b08e2d7d059033b9ad6",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/views/storefront/home.blade.php",
+    "sha256": "9e17602cd8a3567a01cbbdc0eebf4b0fc727708e4d739632ac4ebc2e072071d7",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/storefront/location.blade.php",
+    "sha256": "ad265dccf14697d4ea3b8504d66616cbb10664a8979d8b0e534d585af606aa11",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/storefront/menu.blade.php",
+    "sha256": "aec8394c8c68c80061a434aab82b88745098e923d3a24510ac641324359e77dd",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/views/storefront/partials/product-image.blade.php",
+    "sha256": "96b84bd861146d442a283540f6d48fefb088ddeaa98e19c7039b53ee36de348d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/storefront/partials/promotion-card.blade.php",
+    "sha256": "d9c27fb6add0204c8fc8f61bf0d4611f9abd188b2217c5f28fe7527323d6a9e7",
+    "comparado_con_arbol_original": "modificado"
+  },
+  {
+    "archivo": "resources/views/storefront/promotions.blade.php",
+    "sha256": "6c882a60584b71f7e151028c6f1875da1ec080031b069fbdc8cd34cc9779e406",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/suppliers/form.blade.php",
+    "sha256": "ebd9a9ce0ff1986f804b3036a368419aa76e94819e4651941bc4f6b2f3046374",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/suppliers/index.blade.php",
+    "sha256": "4006493680493323507c8f6864d2ad18d3be48da0b37b5ed3653e598979a008d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/tables/form.blade.php",
+    "sha256": "b30c472fdb87d30e7ed7ab450cbf5f3ac7e6cdc68b7f434b172f8c4bd3ca151a",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/tables/index.blade.php",
+    "sha256": "3c9ca4a6d83c6aeb87966332df380c07760c12dd82a2751be763196f52a8cf60",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/toppings/form.blade.php",
+    "sha256": "07313262a4023cf104b736b1291bd5eeaa8a372e0b9f7ec250b98d262df13b75",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/toppings/index.blade.php",
+    "sha256": "e9d8518898345f5e085353580ffa415abc32e088aaca25fdcb4433f7f79c450d",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/units/form.blade.php",
+    "sha256": "672fd84668be4c3c1e1a436847410e982aaa5bb8eb5c7fccffa719ef6983182c",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/units/index.blade.php",
+    "sha256": "8a20fa010b02fdc35a16a8b5ac6f738a1eed8974dedf7312d576cde83f3e2cc8",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/user-access-logs/index.blade.php",
+    "sha256": "4badfe233cd9271b66eba40857d016748c2884c40d23d404d5b9bbc422e978f3",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "resources/views/welcome.blade.php",
+    "sha256": "bdb9bb7d2eecceb3581e429545b6ec96014ccab6d0ae83d4c52930e9a15f7d65",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "routes/api.php",
+    "sha256": "18a6bbea2428388b7624dce06fcc3c0cb127ef74aee5259f93ce78a5533f2bb0",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "routes/console.php",
+    "sha256": "336ffc52637fcab6081eebc85d3a8c81e1619fc23d49229843cbd3759aa0b979",
+    "comparado_con_arbol_original": "igual"
+  },
+  {
+    "archivo": "routes/web.php",
+    "sha256": "c32e5ec881dcaf11de502331753a47ab0527f44f72270cbc58f8a9c553abb6cb",
+    "comparado_con_arbol_original": "modificado"
+  }
+]

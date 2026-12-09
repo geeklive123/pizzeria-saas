@@ -7,14 +7,15 @@ export function initCashAvailability(form, submit, warning, cartHasItems, errors
     const isDelivery = () => form.querySelector('input[name="fulfillment"]:checked')?.value === 'delivery';
     const render = () => {
         const delivery = isDelivery();
-        const unavailable = delivery && open !== true;
+        const needsCash = delivery || form.dataset.onlineQrEnabled === 'true';
+        const unavailable = needsCash && open !== true;
         submit.dataset.cashUnavailable = String(unavailable);
         warning.hidden = !unavailable;
         if (unavailable) warning.textContent = open === false ? closedMessage : 'No se pudo verificar la disponibilidad. Vuelve a intentarlo en unos momentos.';
-        if ((!delivery || open === true) && errors?.textContent === closedMessage) errors.hidden = true;
+        if ((!needsCash || open === true) && errors?.textContent === closedMessage) errors.hidden = true;
         if (submit.dataset.cashBusy === 'true') return;
         submit.disabled = unavailable || form.dataset.demo === 'true' || !cartHasItems();
-        submit.textContent = unavailable ? 'Pedidos no disponibles' : delivery ? 'Preparar pedido' : 'Realizar pedido';
+        submit.textContent = unavailable ? 'Pedidos no disponibles' : needsCash ? 'Preparar pedido' : 'Realizar pedido';
     };
     const check = async () => {
         const current = ++requestNumber;
@@ -32,8 +33,9 @@ export function initCashAvailability(form, submit, warning, cartHasItems, errors
     form.addEventListener('change', (event) => {
         if (event.target?.name !== 'fulfillment') return;
         render();
-        if (isDelivery()) check();
+        if (isDelivery() || form.dataset.onlineQrEnabled === 'true') check();
     });
+    form.addEventListener('storefront:delivery-quote', render);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
     window.setInterval(() => { if (!document.hidden) check(); }, 15000);

@@ -38,6 +38,15 @@ class OnlinePaymentPreparationService
                 if (! $session) {
                     throw ValidationException::withMessages(['cash_session' => 'Estamos fuera de horario. Por el momento no podemos recibir pedidos online. Vuelve a intentarlo cuando el restaurante esté atendiendo.']);
                 }
+                $guard = $preparation->checkout_guard_id ? DB::table('online_checkout_guards')
+                    ->where('id', $preparation->checkout_guard_id)->where('company_id', $company->id)
+                    ->where('branch_id', $branch->id)->lockForUpdate()->first() : null;
+                if (! $guard) {
+                    throw ValidationException::withMessages(['preparation' => 'Este checkout necesita revision antes de generar un QR.']);
+                }
+                if ($guard->capability_revoked_at !== null) {
+                    throw new \DomainException('La autorización de este checkout fue revocada.');
+                }
                 $preparation = OnlineOrderRequest::query()->forCompany($company)->where('branch_id', $branch->id)
                     ->whereKey($preparation->id)->lockForUpdate()->firstOrFail();
                 if ($preparation->status !== 'payment_preparation' || ! $preparation->preparation_expires_at || $preparation->preparation_expires_at->isPast()) {
@@ -46,21 +55,44 @@ class OnlinePaymentPreparationService
                 if ((int) $preparation->preparation_cash_session_id !== (int) $session->id) {
                     throw ValidationException::withMessages(['cash_session' => 'La caja de esta preparación cambió. Inicia una nueva.']);
                 }
-                try {
-                    $coverage = $this->coverage->calculate($branch, $preparation->delivery_latitude, $preparation->delivery_longitude);
-                } catch (\DomainException) {
-                    throw ValidationException::withMessages(['location_confirmed' => 'No se pudo validar la cobertura. Inicia una nueva preparación.']);
-                }
-                if ($coverage['coverage'] !== 'free') {
-                    throw ValidationException::withMessages(['location_confirmed' => 'La ubicación está fuera de cobertura.']);
+                app(OnlineCommercialVersion::class)->assertUnchanged($preparation);
+                $deliveryAmount = $preparation->delivery_amount ?? '0.00';
+                if ($preparation->fulfillment === 'pickup') {
+                    if (! BigDecimal::of($deliveryAmount)->isZero()) {
+                        throw ValidationException::withMessages(['fulfillment' => 'El recojo no puede tener cargo de envío.']);
+                    }
+                } elseif ($preparation->fulfillment === 'delivery') {
+                    try {
+                        $coverage = $this->coverage->calculate($branch, $preparation->delivery_latitude, $preparation->delivery_longitude);
+                    } catch (\DomainException) {
+                        throw ValidationException::withMessages(['location_confirmed' => 'No se pudo validar la cobertura. Inicia una nueva preparación.']);
+                    }
+                    if (! $preparation->delivery_quote_expires_at || $preparation->delivery_quote_expires_at->isPast()
+                    || $preparation->delivery_tariff_version !== 'delivery-2026-1'
+                    || ($coverage['coverage'] === 'free' && ($preparation->delivery_coverage !== 'free'
+                        || $preparation->delivery_quote_status !== 'not_required' || ! BigDecimal::of($deliveryAmount)->isZero()))
+                    || ($coverage['coverage'] !== 'free' && ($preparation->delivery_coverage !== 'paid'
+                        || $preparation->delivery_quote_status !== 'quoted' || $preparation->delivery_quote_provider !== 'geoapify'
+                        || ! is_numeric($preparation->delivery_route_distance_m)
+                        || DeliveryQuoteService::priceForRoute((float) $preparation->delivery_route_distance_m) !== $deliveryAmount))) {
+                        throw ValidationException::withMessages(['location_confirmed' => 'La cotizacion vencio o requiere revision. Vuelve a cotizar.']);
+                    }
+                } else {
+                    throw ValidationException::withMessages(['fulfillment' => 'La modalidad del pedido requiere revisión.']);
                 }
                 $lines = $preparation->items()->get();
                 ProductVariant::query()->forCompany($company)->whereIn('id', $lines->pluck('product_variant_id'))->orderBy('id')->lockForUpdate()->get();
                 $variantsById = ProductVariant::query()->forCompany($company)->whereIn('id', $lines->pluck('product_variant_id'))->get()->keyBy('id');
-                if ($lines->isEmpty() || $variantsById->count() !== $lines->count()) {
+                if ($lines->isEmpty() || $variantsById->count() !== $lines->pluck('product_variant_id')->unique()->count()) {
                     throw ValidationException::withMessages(['items' => 'Los productos cambiaron. Inicia una nueva preparación.']);
                 }
-                $items = $lines->map(fn ($line) => ['variant_ulid' => $variantsById[$line->product_variant_id]->ulid, 'quantity' => $line->quantity]);
+                $items = $lines->groupBy('product_variant_id')->map(function ($group, $id) use ($variantsById): array {
+                    $variant = $variantsById[$id];
+                    $selectable = $variant->promotion && $variant->promotion->selectionGroups()->exists()
+                        && $group->every(fn ($line) => $line->configuration !== null && (int) $line->quantity === 1);
+
+                    return ['variant_ulid' => $variant->ulid, 'quantity' => $selectable ? 1 : $group->sum('quantity')];
+                })->values();
                 if ($preparation->pos_order_id) {
                     $variants = $this->catalog->visibleVariants($company, $items);
                     $this->reservations->verify($preparation, $session);
@@ -70,7 +102,16 @@ class OnlinePaymentPreparationService
                 $total = BigDecimal::zero();
                 foreach ($lines as $line) {
                     $variant = $variants->get($variantsById[$line->product_variant_id]->ulid);
-                    if (! BigDecimal::of($variant->price)->isEqualTo($line->unit_price)) {
+                    try {
+                        $current = $line->configuration !== null
+                            ? app(OnlinePizzaConfiguration::class)->calculate($company, $variant, $line->configuration['selection'] ?? []) : null;
+                    } catch (\DomainException $exception) {
+                        throw ValidationException::withMessages(['items' => 'La configuración cambió. Inicia una nueva preparación.']);
+                    }
+                    if ($current !== null && ! app(OnlinePizzaConfiguration::class)->matches($line->configuration, $current)) {
+                        throw ValidationException::withMessages(['items' => 'La configuración cambió. Inicia una nueva preparación.']);
+                    }
+                    if (! BigDecimal::of($current['unit_price'] ?? $variant->price)->isEqualTo($line->unit_price)) {
                         throw ValidationException::withMessages(['items' => 'Los precios cambiaron. Inicia una nueva preparación.']);
                     }
                     $lineTotal = BigDecimal::of($line->unit_price)->multipliedBy($line->quantity);
@@ -79,7 +120,7 @@ class OnlinePaymentPreparationService
                     }
                     $total = $total->plus($lineTotal);
                 }
-                if (! $total->isEqualTo($preparation->total) || ! $total->isEqualTo($preparation->subtotal)) {
+                if (! $total->plus($deliveryAmount)->isEqualTo($preparation->total) || ! $total->isEqualTo($preparation->subtotal)) {
                     throw ValidationException::withMessages(['preparation' => 'El importe de la preparación no es válido.']);
                 }
                 $validated = true;

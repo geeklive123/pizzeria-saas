@@ -60,7 +60,8 @@ class SalesUxAndMixedPaymentsTest extends TestCase
 
         $composer = $xpath->query('//*[@data-pizza-composer]')->item(0);
         $this->assertInstanceOf(DOMElement::class, $composer);
-        $this->assertTrue($composer->hasAttribute('hidden'), 'El constructor debe iniciar cerrado para priorizar el catálogo.');
+        $this->assertSame('dialog', $composer->tagName);
+        $this->assertFalse($composer->hasAttribute('open'), 'El constructor debe iniciar cerrado para priorizar el catálogo.');
 
         $this->assertCount(0, $xpath->query('//*[@data-pizza-composer]//select[@data-pizza-size]'));
         $sizeState = $xpath->query('//*[@data-pizza-composer]//input[@type="hidden" and @data-pizza-size]')->item(0);
@@ -98,16 +99,18 @@ class SalesUxAndMixedPaymentsTest extends TestCase
             }
         }
 
-        $this->assertCount(51, $xpath->query('//*[@data-open-pizza-composer]'));
+        $this->assertCount(17, $xpath->query('//*[@data-open-pizza-composer]'));
+        $this->assertCount(0, $xpath->query('//*[@data-product-kind="pizza"]//strong[contains(text(), "Bs")]'));
         $this->assertGreaterThan(0, $xpath->query('//*[@data-pos-product and @data-product-kind!="pizza"]//form')->length);
         $response->assertSee('data-close-pizza-composer', false)
             ->assertSee('data-pizza-size-option', false)
             ->assertSee('Personal')
             ->assertSee('Mediana')
             ->assertSee('Grande')
-            ->assertSee('data-pizza-size-key="personal"', false)
-            ->assertSee('data-pizza-size-key="mediana"', false)
-            ->assertSee('data-pizza-size-key="familiar"', false);
+            ->assertSee('data-size-key="personal"', false)
+            ->assertSee('data-size-key="mediana"', false)
+            ->assertSee('data-size-key="familiar"', false)
+            ->assertSee('Elegir pizza');
     }
 
     public function test_cash_30_plus_qr_70_completes_a_100_order_as_two_individual_payments(): void

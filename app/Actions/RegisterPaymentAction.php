@@ -14,6 +14,7 @@ use App\Models\CashSession;
 use App\Models\DynamicQrIntent;
 use App\Models\KitchenDispatch;
 use App\Models\Order;
+use App\Models\OnlineOrderRequest;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\CompanyAccessService;
@@ -76,6 +77,15 @@ class RegisterPaymentAction
                 $session = CashSession::query()->lockForUpdate()->findOrFail($session->id);
                 $order = Order::query()->with('company')->lockForUpdate()->findOrFail($order->id);
                 $dispatch = $dispatch ? KitchenDispatch::query()->lockForUpdate()->findOrFail($dispatch->id) : null;
+                $checkoutGuardId = OnlineOrderRequest::query()->where('company_id', $order->company_id)
+                    ->where('branch_id', $order->branch_id)->where('pos_order_id', $order->id)->value('checkout_guard_id');
+                if ($checkoutGuardId) {
+                    DB::table('online_checkout_guards')->where('id', $checkoutGuardId)->lockForUpdate()->first();
+                    $checkoutIntent = DynamicQrIntent::query()->where('active_checkout_guard_id', $checkoutGuardId)->first();
+                    if ($checkoutIntent && (int) $checkoutIntent->id !== (int) $bankIntent?->id) {
+                        throw new DomainException('El checkout tiene un QR anterior que requiere revision bancaria.');
+                    }
+                }
                 if ($method === PaymentMethod::Qr && $bankIntent === null) {
                     throw new DomainException('El QR bancario solo se registra después de consultar al banco.');
                 }

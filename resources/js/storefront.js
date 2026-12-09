@@ -43,12 +43,14 @@ const readCart = () => {
 };
 
 let cart = readCart();
+let checkoutDeliveryAmount = 0n;
+let checkoutDeliveryPending = false;
 
-const saveCart = () => {
+const saveCart = ({ invalidatePreparation = true } = {}) => {
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
     try {
         const pending = JSON.parse(localStorage.getItem(PREPARATION_KEY) ?? 'null');
-        if (pending?.key) {
+        if (invalidatePreparation && pending?.key) {
             pending.dirty = true;
             localStorage.setItem(PREPARATION_KEY, JSON.stringify(pending));
             document.querySelector('[data-checkout-form]')?.dispatchEvent(new Event('storefront:preparation-dirty'));
@@ -69,20 +71,26 @@ const toast = (message) => {
     toast.timer = window.setTimeout(() => element.classList.remove('show'), 2400);
 };
 
-const changeQuantity = (variantUlid, delta) => {
-    const item = cart.find((line) => line.variantUlid === variantUlid);
+const cartLineId = (item) => item.lineId || item.variantUlid;
+
+const changeQuantity = (lineId, delta) => {
+    const item = cart.find((line) => cartLineId(line) === lineId);
     if (!item) return;
     const next = item.quantity + delta;
+    if (item.kind === 'promotion' && next > 1) {
+        toast('Agrega otra promoción para elegir sus pizzas.');
+        return;
+    }
     if (next < 1) {
-        cart = cart.filter((line) => line.variantUlid !== variantUlid);
+        cart = cart.filter((line) => cartLineId(line) !== lineId);
     } else {
         item.quantity = Math.min(next, MAX_QUANTITY);
     }
     saveCart();
 };
 
-const removeItem = (variantUlid) => {
-    cart = cart.filter((line) => line.variantUlid !== variantUlid);
+const removeItem = (lineId) => {
+    cart = cart.filter((line) => cartLineId(line) !== lineId);
     saveCart();
 };
 
@@ -91,15 +99,16 @@ const cartLineMarkup = (item) => `
         <div>
             <h3>${escapeHtml(item.productName)}</h3>
             <p>${escapeHtml(item.variantName)} · ${escapeHtml(item.price)} Bs.</p>
+            ${item.configuration ? `<button type="button" data-cart-edit="${escapeHtml(cartLineId(item))}">Editar configuración</button>` : ''}
             <div class="quantity-control" aria-label="Cantidad de ${escapeHtml(item.productName)}">
-                <button type="button" data-cart-decrease="${escapeHtml(item.variantUlid)}" aria-label="Disminuir cantidad">−</button>
+                <button type="button" data-cart-decrease="${escapeHtml(cartLineId(item))}" aria-label="Disminuir cantidad">−</button>
                 <span>${item.quantity}</span>
-                <button type="button" data-cart-increase="${escapeHtml(item.variantUlid)}" aria-label="Aumentar cantidad">+</button>
+                <button type="button" data-cart-increase="${escapeHtml(cartLineId(item))}" aria-label="Aumentar cantidad">+</button>
             </div>
         </div>
         <div class="cart-line-price">
             <strong>${displayCents(moneyToCents(item.price) * BigInt(item.quantity))} Bs.</strong>
-            <button class="remove-line" type="button" data-cart-remove="${escapeHtml(item.variantUlid)}">Quitar</button>
+            <button class="remove-line" type="button" data-cart-remove="${escapeHtml(cartLineId(item))}">Quitar</button>
         </div>
     </article>`;
 
@@ -114,6 +123,8 @@ const renderCart = () => {
     const total = displayCents(cartTotal());
     document.querySelectorAll('.js-cart-count').forEach((element) => { element.textContent = String(quantity); });
     document.querySelectorAll('.js-cart-total').forEach((element) => { element.textContent = total; });
+    const checkoutTotal = document.querySelector('[data-order-summary]');
+    if (checkoutTotal) checkoutTotal.textContent = checkoutDeliveryPending ? 'Pendiente' : `Bs ${displayCents(cartTotal() + checkoutDeliveryAmount)}`;
 
     const lines = document.querySelector('.js-cart-lines');
     const empty = document.querySelector('.js-cart-empty');
@@ -157,6 +168,95 @@ const closeCart = () => {
     window.setTimeout(() => { backdrop.hidden = true; }, 280);
 };
 
+const pizzaDialog = document.querySelector('[data-online-pizza-dialog]');
+let pizzaOptions = null;
+let editingPizza = null;
+let pizzaTarget = null;
+const optionMarkup = (value, label, selected = false) => `<option value="${escapeHtml(value)}"${selected ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+
+const openPizzaConfiguration = async (target, editing = null) => {
+    if (!pizzaDialog) return;
+    const error = pizzaDialog.querySelector('[data-online-pizza-error]');
+    const fields = pizzaDialog.querySelector('[data-online-pizza-fields]');
+    error.textContent = '';
+    try {
+        if (!pizzaOptions) {
+            const response = await fetch(pizzaDialog.dataset.optionsUrl, { credentials: 'same-origin', cache: 'no-store' });
+            if (!response.ok) throw new Error('No se pudo cargar la configuración disponible.');
+            pizzaOptions = await response.json();
+        }
+        editingPizza = editing;
+        pizzaTarget = target;
+        const promotion = pizzaOptions.promotions.find((offer) => offer.variant === target.variantUlid);
+        const primary = pizzaOptions.variants.find((variant) => variant.ulid === target.variantUlid);
+        if (!promotion && !primary) throw new Error('Esta pizza ya no está disponible.');
+        const slots = promotion ? promotion.groups.flatMap((group) => Array.from({ length: group.quantity }, () => group))
+            : [{ category: null, size: primary.size, allow_fusions: primary.size !== 'personal', allow_extras: true, allow_removals: true }];
+        if (!slots.length) throw new Error('Esta promoción no tiene pizzas configurables.');
+        fields.innerHTML = slots.map((group, index) => {
+            const saved = editing?.configuration?.pizzas?.[index];
+            const allowed = pizzaOptions.variants.filter((variant) => variant.size === group.size && (!group.category || variant.category === group.category));
+            const selected = saved?.sections?.map((section) => section.variant) || (primary ? [primary.ulid] : []);
+            const selects = Array.from({ length: group.allow_fusions ? 4 : 1 }, (_, n) => {
+                const choices = !promotion && n === 0 ? allowed.filter((variant) => variant.ulid === primary.ulid) : allowed;
+                return `<label>Sabor ${n + 1}<select data-pizza-flavor>${n ? optionMarkup('', 'Sin sabor adicional', !selected[n]) : optionMarkup('', 'Elige un sabor', !selected[n])}${choices.map((variant) => optionMarkup(variant.ulid, `${variant.product} · ${variant.name}`, selected[n] === variant.ulid)).join('')}</select></label>`;
+            }).join('');
+            const extras = pizzaOptions.options.filter((option) => option.type === 'remove' ? group.allow_removals : group.allow_extras)
+                .map((option) => {
+                    const count = option.purpose === 'topping_catalog' ? Number(saved?.toppings?.includes(option.ulid) || false) : (saved?.modifiers || []).filter((entry) => entry.option === option.ulid).length;
+                    if (option.type === 'add' && option.purpose === 'order_modifier') {
+                        return `<label>${escapeHtml(option.name)} <input type="number" min="0" max="3" step="1" value="${count}" data-pizza-option="${escapeHtml(option.ulid)}" data-purpose="${escapeHtml(option.purpose)}"></label>`;
+                    }
+                    return `<label><input type="checkbox" data-pizza-option="${escapeHtml(option.ulid)}" data-purpose="${escapeHtml(option.purpose)}"${count ? ' checked' : ''}>${escapeHtml(option.name)}</label>`;
+                }).join('');
+            return `<fieldset data-online-pizza-slot data-group="${escapeHtml(group.ulid || '')}"><legend>Pizza ${index + 1}</legend>${selects}${extras}</fieldset>`;
+        }).join('');
+        pizzaDialog.querySelector('[data-online-pizza-price]').textContent = '';
+        pizzaDialog.showModal();
+    } catch (exception) {
+        toast(exception.message || 'No se pudo configurar la pizza.');
+    }
+};
+
+pizzaDialog?.querySelector('[data-online-pizza-close]')?.addEventListener('click', () => pizzaDialog.close());
+pizzaDialog?.querySelector('[data-online-pizza-form]')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = event.submitter;
+    if (button?.disabled) return;
+    const error = pizzaDialog.querySelector('[data-online-pizza-error]');
+    const pizzas = [...pizzaDialog.querySelectorAll('[data-online-pizza-slot]')].map((slot) => {
+        const sections = [...slot.querySelectorAll('[data-pizza-flavor]')].map((select) => select.value).filter(Boolean).map((variant) => ({ variant }));
+        const choices = [...slot.querySelectorAll('[data-pizza-option]')];
+        return { ...(slot.dataset.group ? { group: slot.dataset.group } : {}), sections,
+            modifiers: choices.filter((choice) => choice.dataset.purpose === 'order_modifier').flatMap((choice) => Array.from({ length: choice.type === 'number' ? Math.max(0, Math.min(3, Number(choice.value) || 0)) : Number(choice.checked) }, () => ({ option: choice.dataset.pizzaOption }))),
+            toppings: choices.filter((choice) => choice.dataset.purpose === 'topping_catalog' && choice.checked).map((choice) => choice.dataset.pizzaOption) };
+    });
+    const configuration = { pizzas };
+    if (button) button.disabled = true;
+    error.textContent = '';
+    try {
+        const response = await fetch(pizzaDialog.dataset.previewUrl, { method: 'POST', credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
+            body: JSON.stringify({ ...(pizzaTarget.kind === 'promotion' ? { promotion_variant: pizzaTarget.variantUlid } : {}), pizzas }) });
+        const result = await response.json();
+        if (!response.ok || !/^\d+(?:\.\d{1,2})?$/.test(String(result.unit_price))) {
+            throw new Error(Object.values(result.errors || {}).flat()[0] || result.message || 'No se pudo calcular la pizza.');
+        }
+        if (!result.checkout_supported) throw new Error('Esta configuración todavía no está disponible para compra.');
+        const line = { ...pizzaTarget, lineId: editingPizza?.lineId || crypto.randomUUID(), price: result.unit_price,
+            quantity: editingPizza?.quantity || 1, configuration };
+        if (editingPizza) cart = cart.map((item) => cartLineId(item) === cartLineId(editingPizza) ? line : item);
+        else cart.push(line);
+        saveCart();
+        pizzaDialog.close();
+        toast('Configuración agregada al carrito.');
+    } catch (exception) {
+        error.textContent = exception.message || 'No se pudo calcular la pizza.';
+    } finally {
+        if (button) button.disabled = false;
+    }
+});
+
 const addFromCard = (button) => {
     const card = button.closest('[data-product-card]');
     if (!card) return;
@@ -167,7 +267,12 @@ const addFromCard = (button) => {
     if (!selected) return;
 
     const variantUlid = selected.value;
-    const existing = cart.find((line) => line.variantUlid === variantUlid);
+    if (card.dataset.configurable) {
+        openPizzaConfiguration({ variantUlid, productName: card.dataset.productName?.trim() || 'Producto',
+            variantName: selected.dataset.name || 'Presentación', kind: card.dataset.configurable });
+        return;
+    }
+    const existing = cart.find((line) => line.variantUlid === variantUlid && !line.configuration);
     if (existing) {
         existing.quantity = Math.min(existing.quantity + 1, MAX_QUANTITY);
     } else {
@@ -224,6 +329,14 @@ const initCheckout = () => {
     const errors = document.querySelector('[data-form-errors]');
     const confirmation = document.querySelector('[data-demo-confirmation]');
     const delivery = typeof initDelivery === 'function' ? initDelivery(form) : null;
+    form.addEventListener('storefront:delivery-quote', (event) => {
+        checkoutDeliveryAmount = event.detail ? moneyToCents(event.detail.amount) : 0n;
+        checkoutDeliveryPending = !event.detail && form.querySelector('input[name="fulfillment"]:checked')?.value === 'delivery';
+        const shipping = document.querySelector('[data-delivery-summary]');
+        const total = document.querySelector('[data-order-summary]');
+        if (shipping) shipping.textContent = checkoutDeliveryPending ? 'Pendiente de cotización' : `Bs ${displayCents(checkoutDeliveryAmount)}`;
+        if (total) total.textContent = checkoutDeliveryPending ? 'Pendiente' : `Bs ${displayCents(cartTotal() + checkoutDeliveryAmount)}`;
+    });
     const cashAvailability = typeof initCashAvailability === 'function' ? initCashAvailability(form, submit, document.querySelector('[data-cash-warning]'), () => cart.length > 0, errors) : null;
     let recoveryCount = 0;
     const beginRecovery = () => { recoveryCount++; submit.dataset.cashBusy = 'true'; submit.disabled = true; };
@@ -236,7 +349,8 @@ const initCheckout = () => {
         }
     };
     const pendingKey = 'masa-y-mana-online-request-v1';
-    const fingerprint = () => JSON.stringify(cart.map((item) => [item.variantUlid, item.quantity]).sort((a, b) => a[0].localeCompare(b[0])));
+    const fingerprint = () => JSON.stringify(cart.map((item) => item.configuration
+        ? [item.variantUlid, item.quantity, item.configuration] : [item.variantUlid, item.quantity]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
     const pending = () => {
         try { return JSON.parse(localStorage.getItem(pendingKey) ?? 'null'); } catch { return null; }
     };
@@ -248,7 +362,7 @@ const initCheckout = () => {
             localStorage.removeItem(pendingKey);
         }
         if (confirmation) {
-            confirmation.textContent = `Solicitud ${result.code} registrada. Subtotal: ${result.subtotal} Bs. ${result.fulfillment === 'delivery' && result.delivery_coverage === 'free' ? 'Delivery gratuito · Bs 0,00.' : 'El restaurante revisará tu pedido.'}`;
+            confirmation.textContent = `Solicitud ${result.code} registrada. Subtotal: Bs ${result.subtotal}. Envío: Bs ${result.delivery_amount ?? '0.00'}. Total: Bs ${result.total ?? result.subtotal}. El restaurante revisará tu pedido.`;
             confirmation.hidden = false;
         }
         submit.disabled = false;
@@ -257,6 +371,14 @@ const initCheckout = () => {
     const headers = { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' };
     const preparationKey = PREPARATION_KEY;
     const readPreparation = () => { try { return JSON.parse(localStorage.getItem(preparationKey) ?? 'null'); } catch { return null; } };
+    let checkoutRevision = 0;
+    let externalReviewRequired = false;
+    const requireCurrentPreparation = (revision, key = null) => {
+        const current = readPreparation();
+        if (revision !== checkoutRevision || (key && (!current || current.key !== key || current.dirty || current.paid))) {
+            throw new Error('El pedido cambió. El QR anterior puede seguir vigente; consulta su estado antes de continuar.');
+        }
+    };
     const preparationRequest = async (url, body) => {
         const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
         const result = await response.json();
@@ -264,44 +386,101 @@ const initCheckout = () => {
         return result;
     };
     const qrCheck = document.querySelector('[data-online-qr-check]');
+    const qrPanel = document.querySelector('[data-online-qr]');
+    const qrReopen = document.querySelector('[data-online-qr-reopen]');
+    const qrDownload = document.querySelector('[data-online-qr-download]');
+    const qrTime = document.querySelector('[data-online-qr-time]');
     let qrExpiryTimer = null;
+    let qrPollTimer = null;
+    let qrChecking = false;
+    let qrDeadline = 0;
+    const stopPolling = () => { if (qrPollTimer !== null) clearTimeout(qrPollTimer); qrPollTimer = null; };
+    const closeQr = () => { if (qrPanel) qrPanel.hidden = true; if (qrReopen) { qrReopen.hidden = false; qrReopen.focus?.(); } };
+    const openQr = () => { if (qrPanel) qrPanel.hidden = false; if (qrReopen) qrReopen.hidden = true; document.querySelector('[data-online-qr-close]')?.focus?.(); };
+    document.querySelector('[data-online-qr-close]')?.addEventListener('click', closeQr);
+    qrReopen?.addEventListener('click', openQr);
+    qrPanel?.addEventListener?.('keydown', (event) => {
+        if (event.key === 'Escape') { event.preventDefault(); closeQr(); return; }
+        if (event.key !== 'Tab') return;
+        const controls = [...qrPanel.querySelectorAll('button:not([hidden]):not([disabled]), a[href]:not([hidden])')];
+        if (!controls.length) { event.preventDefault(); return; }
+        if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1).focus(); }
+        else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0].focus(); }
+    });
     const hideExpiredQr = () => {
         const image = document.querySelector('[data-online-qr-image]');
         const status = document.querySelector('[data-online-qr-status]');
         if (image) image.hidden = true;
+        if (qrDownload) qrDownload.hidden = true;
+        if (qrTime) qrTime.textContent = 'QR vencido';
+        if (qrCheck) qrCheck.hidden = false;
+        stopPolling();
         if (status) status.textContent = 'QR vencido. Consulta el estado del pago; el vencimiento no confirma su cancelación.';
     };
     const scheduleQrExpiry = (expiresAt) => {
         if (qrExpiryTimer !== null) clearTimeout(qrExpiryTimer);
         const deadline = Date.parse(expiresAt);
+        qrDeadline = deadline;
         if (!Number.isFinite(deadline) || deadline <= Date.now()) { hideExpiredQr(); return false; }
         const schedule = () => {
             const remaining = deadline - Date.now();
             if (remaining <= 0) { hideExpiredQr(); return; }
-            qrExpiryTimer = setTimeout(schedule, Math.min(remaining, 2147483647));
+            if (qrTime) { const seconds = Math.ceil(remaining / 1000); qrTime.textContent = `Válido durante ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`; }
+            qrExpiryTimer = setTimeout(schedule, Math.min(remaining, 1000));
+            qrExpiryTimer?.unref?.();
         };
         schedule();
         return true;
     };
-    qrCheck?.addEventListener('click', async () => {
+    const checkQr = async () => {
         const attempt = readPreparation();
-        if (!attempt?.key || !qrCheck.dataset.statusUrl) return;
+        if (!attempt?.key || !qrCheck?.dataset.statusUrl || qrChecking) return;
         const status = document.querySelector('[data-online-qr-status]');
+        qrChecking = true;
         qrCheck.disabled = true;
         try {
             const result = await preparationRequest(qrCheck.dataset.statusUrl, { idempotency_key: attempt.key });
+            if (readPreparation()?.key !== attempt.key) return;
+            if (result.status === 'paid') {
+                stopPolling();
+                localStorage.setItem(preparationKey, JSON.stringify({ ...readPreparation(), paid: true }));
+                if (result.code && /^\d+\.\d{2}$/.test(result.amount ?? '') && ['pickup', 'delivery'].includes(result.fulfillment)) {
+                    if (attempt.cartFingerprint && fingerprint() === attempt.cartFingerprint) { cart = []; saveCart({ invalidatePreparation: false }); }
+                    const success = document.querySelector('[data-payment-success]');
+                    const grid = document.querySelector('.checkout-grid');
+                    const order = document.querySelector('[data-payment-order]');
+                    const amount = document.querySelector('[data-payment-amount]');
+                    const mode = document.querySelector('[data-payment-fulfillment]');
+                    if (order) order.textContent = `Pedido ${result.order_number || result.code}`;
+                    if (amount) amount.textContent = `Importe pagado: Bs ${result.amount}`;
+                    if (mode) mode.textContent = `Entrega: ${result.fulfillment === 'delivery' ? 'Delivery' : 'Recojo en local'}`;
+                    if (grid) grid.hidden = true;
+                    if (success) { success.hidden = false; success.focus?.(); }
+                    if (qrPanel) qrPanel.hidden = true;
+                }
+            }
             if (result.status !== 'pending') {
                 if (qrExpiryTimer !== null) clearTimeout(qrExpiryTimer);
                 const image = document.querySelector('[data-online-qr-image]');
                 if (image) image.hidden = true;
+                if (qrDownload) qrDownload.hidden = true;
             }
-            if (status) status.textContent = result.status === 'paid' ? 'Pago confirmado' : result.status === 'pending' ? 'Esperando confirmación bancaria.' : 'El pago requiere revisión. Contacta al restaurante.';
+            if (status) status.textContent = result.status === 'paid' ? 'Pago confirmado' : result.status === 'pending' ? 'Esperando confirmación bancaria.' : 'El pago requiere revisión. Contacta al restaurante; no vuelvas a pagar.';
+            if (result.status !== 'pending') { stopPolling(); if (qrCheck && result.status !== 'paid') qrCheck.hidden = false; }
+            else if (qrCheck) qrCheck.hidden = Date.now() < qrDeadline;
         } catch {
-            if (status) status.textContent = 'Error temporal recuperable. Vuelve a comprobar el pago.';
+            if (status) status.textContent = 'No pudimos comprobar el pago automáticamente. Vuelve a comprobarlo; no pagues otra vez.';
+            if (qrCheck) qrCheck.hidden = false;
+            stopPolling();
         } finally {
+            qrChecking = false;
             qrCheck.disabled = false;
         }
-    });
+        if (readPreparation()?.key === attempt.key && !readPreparation()?.paid && qrCheck.hidden && Date.now() < qrDeadline) {
+            qrPollTimer = setTimeout(checkQr, 5000); qrPollTimer?.unref?.();
+        }
+    };
+    qrCheck?.addEventListener('click', checkQr);
     // A stopped channel can still have a QR issued before the stop. Keep its
     // status check available after reload without creating another operation.
     if (form.dataset.demo !== 'true' && (form.dataset.onlineQrEnabled !== 'true' || form.dataset.preparationEnabled !== 'true')
@@ -311,10 +490,11 @@ const initCheckout = () => {
         if (panel) panel.hidden = false;
         if (status) status.textContent = 'Si generaste un QR antes, consulta el estado de ese pago.';
         qrCheck.hidden = false;
+        submit.hidden = true;
     }
     const showPreparation = (result) => {
         if (!confirmation) return;
-        confirmation.textContent = result.ready ? `Preparación registrada. Total: ${result.subtotal} Bs. No se ha realizado ningún pago ni se ha confirmado el pedido.` : result.message;
+        confirmation.textContent = result.ready ? `Preparación registrada. Total: ${result.total ?? result.subtotal} Bs. No se ha realizado ningún pago ni se ha confirmado el pedido.` : result.message;
         confirmation.hidden = false;
     };
     const recoverPreparation = async (attempt) => {
@@ -324,19 +504,54 @@ const initCheckout = () => {
         return result;
     };
     let invalidation = Promise.resolve();
+    let invalidationPending = false;
     const invalidatePreparation = () => {
+        checkoutRevision++;
         const attempt = readPreparation();
         if (!attempt?.key) return;
+        const image = document.querySelector('[data-online-qr-image]');
+        const qrStatus = document.querySelector('[data-online-qr-status]');
+        const panel = document.querySelector('[data-online-qr]');
+        if (qrExpiryTimer !== null) { clearTimeout(qrExpiryTimer); qrExpiryTimer = null; }
+        stopPolling();
+        if (image) image.hidden = true;
+        if (qrDownload) qrDownload.hidden = true;
+        if (attempt.paid) {
+            showError('Este pedido ya tiene un pago confirmado. Contacta al restaurante para modificarlo.');
+            return;
+        }
+        if (panel && !panel.hidden && qrStatus) qrStatus.textContent = 'El pedido cambió. El QR anterior puede seguir vigente; consulta su estado.';
+        if (panel && !panel.hidden && qrCheck) qrCheck.hidden = false;
+        if (attempt.dirty && invalidationPending) return;
         attempt.dirty = true;
         localStorage.setItem(preparationKey, JSON.stringify(attempt));
         if (confirmation) confirmation.hidden = true;
+        invalidationPending = true;
         invalidation = invalidation.then(async () => {
             if (readPreparation()?.key !== attempt.key) return;
             const existing = await recoverPreparation(attempt);
             if (existing) await preparationRequest(form.dataset.preparationCancelUrl, { idempotency_key: attempt.key });
             if (readPreparation()?.key === attempt.key) localStorage.removeItem(preparationKey);
-        }).catch(() => showError('No se pudo cancelar la preparación anterior. Vuelve a comprobar tu conexión.'));
+        }).catch(() => showError('No se pudo cancelar la preparación anterior. Vuelve a comprobar tu conexión.'))
+            .finally(() => { invalidationPending = false; });
     };
+    if (typeof window !== 'undefined') {
+        window.addEventListener('storage', (event) => {
+            if (event.key !== preparationKey) return;
+            checkoutRevision++;
+            externalReviewRequired = true;
+            if (qrExpiryTimer !== null) { clearTimeout(qrExpiryTimer); qrExpiryTimer = null; }
+            stopPolling();
+            const image = document.querySelector('[data-online-qr-image]');
+            const panel = document.querySelector('[data-online-qr]');
+            const qrStatus = document.querySelector('[data-online-qr-status]');
+            if (image) image.hidden = true;
+            if (qrDownload) qrDownload.hidden = true;
+            if (panel && !panel.hidden && qrStatus) qrStatus.textContent = 'El pedido cambió en otra pestaña. El QR anterior puede seguir vigente; consulta su estado.';
+            if (panel && !panel.hidden && qrCheck) qrCheck.hidden = false;
+            showError('El pedido cambió en otra pestaña. Contacta al restaurante antes de continuar.');
+        });
+    }
     if (form.dataset.preparationEnabled === 'true') {
         form.addEventListener('input', invalidatePreparation);
         form.addEventListener('change', invalidatePreparation);
@@ -346,28 +561,64 @@ const initCheckout = () => {
     if (form.dataset.preparationEnabled === 'true' && form.dataset.demo !== 'true' && readPreparation()) {
         beginRecovery();
         const previousPreparation = readPreparation();
-        (previousPreparation.dirty ? (invalidatePreparation(), invalidation) : recoverPreparation(previousPreparation))
+        if ((previousPreparation.qrExpires || previousPreparation.qrRequested) && !previousPreparation.dirty) {
+            qrDeadline = Date.parse(previousPreparation.qrExpires);
+            openQr();
+            submit.hidden = true;
+            const status = document.querySelector('[data-online-qr-status]');
+            if (status) status.textContent = 'Consultando el pago anterior. No realices otro pago.';
+            if (qrCheck) qrCheck.hidden = false;
+        }
+        ((previousPreparation.qrExpires || previousPreparation.qrRequested) && !previousPreparation.dirty ? checkQr() : previousPreparation.dirty ? (invalidatePreparation(), invalidation) : recoverPreparation(previousPreparation))
             .catch(() => showError('No se pudo comprobar la preparación anterior. Recarga para volver a intentarlo.'))
             .finally(endRecovery);
     }
-    const prepareDelivery = async (fulfillment) => {
+    if ((form.dataset.preparationEnabled === 'true' || form.dataset.identityRecoveryAvailable === 'true') && form.dataset.demo !== 'true'
+        && form.dataset.identityRecoverUrl && !readPreparation()) {
+        beginRecovery();
+        preparationRequest(form.dataset.identityRecoverUrl, {}).then(async (result) => {
+            if (!result.found) return;
+            if (!result.bank_review && form.dataset.preparationEnabled !== 'true') return;
+            const attempt = { key: result.idempotency_key, dirty: false };
+            localStorage.setItem(preparationKey, JSON.stringify(attempt));
+            if (result.bank_review) {
+                externalReviewRequired = true;
+                const panel = document.querySelector('[data-online-qr]');
+                const status = document.querySelector('[data-online-qr-status]');
+                if (panel) panel.hidden = false;
+                if (status) status.textContent = 'Hay un pago anterior pendiente de revisión. Consulta su estado o contacta al restaurante.';
+                if (qrCheck) qrCheck.hidden = false;
+                submit.hidden = true;
+                return;
+            }
+            await recoverPreparation(attempt);
+        }).catch(() => {
+            externalReviewRequired = true;
+            showError('No se pudo verificar el checkout anterior. Contacta al restaurante.');
+        }).finally(endRecovery);
+    }
+    const prepareDelivery = async (fulfillment, revision) => {
         await invalidation;
+        requireCurrentPreparation(revision);
         const fields = new FormData(form);
         const contents = { customer_name: fields.get('customer_name'), customer_phone: fields.get('customer_phone'), ...fulfillment,
-            notes: fields.get('notes') || null, items: cart.map((item) => ({ variant_ulid: item.variantUlid, quantity: item.quantity })).sort((a, b) => a.variant_ulid.localeCompare(b.variant_ulid)) };
+            notes: fields.get('notes') || null, items: cart.map((item) => ({ variant_ulid: item.variantUlid, quantity: item.quantity, ...(item.configuration ? { configuration: item.configuration, expected_unit_price: item.price } : {}) })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) };
         const bytes = new TextEncoder().encode(JSON.stringify(contents));
         const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
+        requireCurrentPreparation(revision);
         let attempt = readPreparation();
         if (attempt) {
             const existing = await recoverPreparation(attempt);
+            requireCurrentPreparation(revision, attempt.key);
             if (existing && existing.ready && !attempt.dirty && attempt.fingerprint === digest) return attempt;
             if (existing) await preparationRequest(form.dataset.preparationCancelUrl, { idempotency_key: attempt.key });
             if (readPreparation()?.key === attempt.key) localStorage.removeItem(preparationKey);
         }
-        attempt = { key: crypto.randomUUID(), fingerprint: digest };
+        attempt = { key: crypto.randomUUID(), fingerprint: digest, cartFingerprint: fingerprint() };
         localStorage.setItem(preparationKey, JSON.stringify(attempt));
         try {
             const result = await preparationRequest(form.dataset.preparationUrl, { ...contents, idempotency_key: attempt.key });
+            requireCurrentPreparation(revision, attempt.key);
             const current = readPreparation();
             if (current?.key === attempt.key && !current.dirty) showPreparation(result);
         } catch (error) {
@@ -409,6 +660,7 @@ const initCheckout = () => {
         }
         const fulfillment = delivery ? delivery.payload() : { fulfillment: 'pickup' };
         if (!fulfillment) return;
+        const revision = checkoutRevision;
 
         submit.disabled = true;
         submit.dataset.cashBusy = 'true';
@@ -416,28 +668,47 @@ const initCheckout = () => {
         if (errors) errors.hidden = true;
         if (confirmation) confirmation.hidden = true;
         try {
-            if (form.dataset.preparationEnabled === 'true' && fulfillment.fulfillment === 'delivery') {
-                const attempt = await prepareDelivery(fulfillment);
+            await invalidation;
+            requireCurrentPreparation(revision);
+            const previousPreparation = readPreparation();
+            if (externalReviewRequired || previousPreparation?.dirty || previousPreparation?.paid) {
+                throw new Error('El pedido anterior requiere revisión antes de continuar. Contacta al restaurante.');
+            }
+            if (form.dataset.preparationEnabled === 'true' && ((fulfillment.fulfillment === 'delivery' && ['free', 'paid'].includes(fulfillment.quote_coverage))
+                || (fulfillment.fulfillment === 'pickup' && form.dataset.onlineQrEnabled === 'true'))) {
+                const attempt = await prepareDelivery(fulfillment, revision);
+                requireCurrentPreparation(revision, attempt.key);
                 if (form.dataset.onlineQrEnabled === 'true' && readPreparation()?.key === attempt.key && !readPreparation()?.dirty) {
                     await preparationRequest(form.dataset.onlineOrderUrl, { idempotency_key: attempt.key });
+                    requireCurrentPreparation(revision, attempt.key);
                     if (form.dataset.onlineQrUrl) {
-                        const panel = document.querySelector('[data-online-qr]');
                         const status = document.querySelector('[data-online-qr-status]');
                         const qrImage = document.querySelector('[data-online-qr-image]');
-                        if (panel) panel.hidden = false;
                         if (confirmation) confirmation.hidden = true;
                         if (qrImage) qrImage.hidden = true;
                         if (status) status.textContent = 'Generando tu QR';
+                        localStorage.setItem(preparationKey, JSON.stringify({ ...readPreparation(), qrRequested: true }));
                         const qr = await preparationRequest(form.dataset.onlineQrUrl, { idempotency_key: attempt.key });
+                        requireCurrentPreparation(revision, attempt.key);
                         if (qr.status === 'pending' && qr.qr_image && qrImage) {
-                            if (qrCheck) qrCheck.hidden = false;
+                            openQr();
+                            if (qrReopen) qrReopen.hidden = false;
+                            submit.hidden = true;
+                            localStorage.setItem(preparationKey, JSON.stringify({ ...readPreparation(), qrExpires: qr.expires_at }));
                             if (scheduleQrExpiry(qr.expires_at)) {
                                 qrImage.src = qr.qr_image;
                                 qrImage.hidden = false;
-                                if (status) status.textContent = `QR listo para pagar · Bs ${qr.amount}. Esperando confirmación bancaria.`;
+                                if (qrDownload) { qrDownload.href = qr.qr_image; qrDownload.hidden = false; }
+                                const amount = document.querySelector('[data-online-qr-amount]');
+                                if (amount) amount.textContent = `Bs ${qr.amount}`;
+                                if (qrCheck) qrCheck.hidden = true;
+                                if (status) status.textContent = 'Esperando confirmación bancaria.';
+                                stopPolling(); qrPollTimer = setTimeout(checkQr, 5000); qrPollTimer?.unref?.();
                             }
                         } else if (status) {
-                            status.textContent = 'Error temporal recuperable. Vuelve a intentarlo o consulta al restaurante.';
+                            openQr(); submit.hidden = true;
+                            if (qrCheck) qrCheck.hidden = false;
+                            status.textContent = 'El pago requiere revisión. Consulta su estado o contacta al restaurante; no vuelvas a pagar.';
                         }
                     }
                 }
@@ -456,7 +727,7 @@ const initCheckout = () => {
                 ...fulfillment,
                 notes: fields.get('notes') || null,
                 idempotency_key: attempt.key,
-                items: cart.map((item) => ({ variant_ulid: item.variantUlid, quantity: item.quantity })),
+                items: cart.map((item) => ({ variant_ulid: item.variantUlid, quantity: item.quantity, ...(item.configuration ? { configuration: item.configuration, expected_unit_price: item.price } : {}) })),
             };
             const response = await fetch(form.action, {
                 method: 'POST',
@@ -474,17 +745,22 @@ const initCheckout = () => {
             if (confirmation) confirmation.hidden = true;
             const qrPanel = document.querySelector('[data-online-qr]');
             const qrStatus = document.querySelector('[data-online-qr-status]');
-            if (qrPanel && !qrPanel.hidden && qrStatus) qrStatus.textContent = 'Error temporal recuperable. Vuelve a intentarlo o consulta al restaurante.';
+            if (readPreparation()?.qrRequested) {
+                openQr(); submit.hidden = true;
+                if (qrCheck) qrCheck.hidden = false;
+                if (qrStatus) qrStatus.textContent = 'No se pudo confirmar la emisión del QR. Consulta el estado o contacta al restaurante; no pagues otra vez.';
+            }
+            if (qrPanel && !qrPanel.hidden && qrStatus && !readPreparation()?.qrRequested) qrStatus.textContent = 'Error temporal recuperable. Vuelve a intentarlo o consulta al restaurante.';
             if (errors) {
                 errors.textContent = error instanceof Error ? error.message : 'No pudimos validar el pedido.';
                 errors.hidden = false;
             }
             submit.disabled = false;
-            submit.textContent = form.dataset.preparationEnabled === 'true' && fulfillment.fulfillment === 'delivery' ? 'Preparar pedido' : 'Realizar pedido';
+            submit.textContent = form.dataset.preparationEnabled === 'true' && (fulfillment.fulfillment === 'delivery' || form.dataset.onlineQrEnabled === 'true') ? 'Preparar pedido' : 'Realizar pedido';
         } finally {
             submit.dataset.cashBusy = 'false';
             cashAvailability?.render();
-            if (fulfillment.fulfillment === 'delivery') cashAvailability?.check();
+            if (fulfillment.fulfillment === 'delivery' || form.dataset.onlineQrEnabled === 'true') cashAvailability?.check();
         }
     });
 };
@@ -502,6 +778,12 @@ document.addEventListener('click', (event) => {
     if (decrease) changeQuantity(decrease.dataset.cartDecrease, -1);
     const remove = target.closest('[data-cart-remove]');
     if (remove) removeItem(remove.dataset.cartRemove);
+    const edit = target.closest('[data-cart-edit]');
+    if (edit) {
+        const item = cart.find((line) => cartLineId(line) === edit.dataset.cartEdit);
+        if (item?.configuration) openPizzaConfiguration({ variantUlid: item.variantUlid, productName: item.productName,
+            variantName: item.variantName, kind: item.kind }, item);
+    }
 });
 
 document.addEventListener('change', (event) => {

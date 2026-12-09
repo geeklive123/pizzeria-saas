@@ -42,9 +42,27 @@ use Tests\TestCase;
 
 class OnlineQrHttpTest extends TestCase
 {
+    private string $customerSession;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->customerSession = Str::random(40);
+        $this->withCredentials()->withCookie(config('session.cookie'), $this->customerSession);
+    }
+
+    public function withSession(array $data)
+    {
+        parent::withSession($data);
+        app('session')->save();
+
+        return $this;
+    }
+
     public function test_status_does_not_disclose_database_errors(): void
     {
         $request = Request::create('/status', 'POST', ['idempotency_key' => (string) Str::uuid()]);
+        $request->setLaravelSession(app('session')->driver());
         $company = new Company;
         $company->id = 1;
         $branch = new Branch;
@@ -52,7 +70,7 @@ class OnlineQrHttpTest extends TestCase
         $request->attributes->set('storefrontCompany', $company);
         $request->attributes->set('storefrontBranch', $branch);
         $database = DB::getFacadeRoot();
-        DB::shouldReceive('table')->once()->andThrow(new QueryException('sqlite', 'hidden SQL', [], new \RuntimeException('sensitive detail')));
+        DB::shouldReceive('transaction')->once()->andThrow(new QueryException('sqlite', 'hidden SQL', [], new \RuntimeException('sensitive detail')));
         try {
             $response = app(PaymentPreparationController::class)->qrStatus($request);
             $this->assertSame(503, $response->getStatusCode());
@@ -65,7 +83,7 @@ class OnlineQrHttpTest extends TestCase
 
     public static function resolutionTypes(): array
     {
-        return [['refund', 'Devolución interna documentada'], ['accounting', 'Regularización contable documentada'], ['invalid_reservation', ''], ['cancel', ''], ['cancel_expired', ''], ['identity_collision', ''], ['identity_missing', ''], ['qr_mismatch', ''], ['distinct_qr_same_transaction', ''], ['contradiction', ''], ['production_without_observations', '']];
+        return [['refund', 'Devolución interna documentada'], ['accounting', 'Regularización contable documentada'], ['invalid_reservation', ''], ['invalidated_paid', ''], ['cancel', ''], ['cancel_expired', ''], ['identity_collision', ''], ['identity_missing', ''], ['qr_mismatch', ''], ['distinct_qr_same_transaction', ''], ['contradiction', ''], ['production_without_observations', ''], ['commercial_modified', ''], ['legacy_classification', ''], ['legacy_unissued', ''], ['legacy_unissued_cancelled', ''], ['uncertain_known_qr', ''], ['unreadable_observation', ''], ['same_qr_different_transaction', ''], ['invalid_observation_identity', '']];
     }
 
     #[DataProvider('resolutionTypes')]
@@ -101,12 +119,98 @@ class OnlineQrHttpTest extends TestCase
         BankQrSetting::query()->create(['company_id' => $company->id, 'active_scope' => $company->id.':company',
             'credentials' => ['username' => 'fake', 'password' => 'fake', 'aes_key' => 'fake', 'account_credit' => 'fake']]);
         $bank = new SimulatedOnlineBank;
+        $bank->authFail = in_array($resolutionType, ['legacy_unissued', 'legacy_unissued_cancelled'], true);
+        $bank->invalidImage = $resolutionType === 'uncertain_known_qr';
         $bank->install();
         $key = (string) Str::uuid();
         $input = ['idempotency_key' => $key, 'customer_name' => 'Cliente', 'customer_phone' => '70000000', 'fulfillment' => 'delivery',
             'address' => 'Calle', 'reference' => 'Portón', 'latitude' => -17.3769946, 'longitude' => -66.1771762, 'location_confirmed' => true,
+            'quote_token' => app(\App\Services\DeliveryQuoteService::class)->create($branch, -17.3769946, -66.1771762)['token'],
             'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 2]]];
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
+        if ($resolutionType === 'uncertain_known_qr') {
+            $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'generation_unknown');
+            $intent = DynamicQrIntent::query()->sole();
+            $this->assertSame('bank-fake-1', $intent->bank_qr_id);
+            $this->assertSame(1, $bank->generations);
+            foreach ([PrinterPurpose::Kitchen, PrinterPurpose::CustomerTicket] as $purpose) {
+                PrinterSetting::query()->create(['company_id' => $company->id, 'branch_id' => $branch->id,
+                    'purpose' => $purpose, 'windows_printer_name' => 'Simulada', 'is_active' => true,
+                    'auto_print' => true, 'copies' => 1, 'paper_width_mm' => 80]);
+            }
+            $bank->paidQr = true;
+            app(DynamicQrAction::class)->check($intent);
+            $this->assertSame('paid', $intent->refresh()->status->value);
+            $prints = DB::table('print_attempts')->selectRaw('purpose, COUNT(*) as count')->groupBy('purpose')->pluck('count', 'purpose')->all();
+            $this->assertSame(1, (int) ($prints['customer_ticket'] ?? 0));
+            $this->assertLessThanOrEqual(1, (int) ($prints['kitchen'] ?? 0));
+            DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['last_checked_at' => null]);
+            app(DynamicQrAction::class)->check($intent->refresh());
+            $this->assertSame(1, $bank->generations);
+            $this->assertDatabaseCount('orders', 1);
+            $this->assertDatabaseCount('inventory_reservations', 1);
+            $this->assertDatabaseCount('payments', 1);
+            $this->assertDatabaseCount('kitchen_dispatches', 1);
+            $this->assertSame(1, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
+            $this->assertSame($prints, DB::table('print_attempts')->selectRaw('purpose, COUNT(*) as count')->groupBy('purpose')->pluck('count', 'purpose')->all());
+            return;
+        }
+        if (in_array($resolutionType, ['legacy_unissued', 'legacy_unissued_cancelled'], true)) {
+            $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'failed');
+            $this->assertSame(0, $bank->generations);
+            $operation = DB::table('online_qr_operations')->sole();
+            $intent = DB::table('dynamic_qr_intents')->sole();
+            $this->assertSame('error_confirmed', $intent->generation_phase);
+            if ($resolutionType === 'legacy_unissued_cancelled') {
+                $this->assertSame('cancelled', app(DynamicQrAction::class)->check(DynamicQrIntent::query()->findOrFail($intent->id), true)->status->value);
+            }
+            // Reproduce an old row created before checkout identities existed.
+            DB::table('online_order_requests')->where('id', $operation->online_order_request_id)->update(['checkout_guard_id' => null]);
+            DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['active_checkout_guard_id' => null]);
+            $input['idempotency_key'] = (string) Str::uuid();
+            $nextSession = Str::random(40);
+            $this->withCookie(config('session.cookie'), $nextSession)->postJson(route('storefront.preparation.store'), $input)->assertUnprocessable();
+            $url = route('online-orders.legacy-unissued-resolution', $operation->online_order_request_id);
+            $data = ['evidence' => 'Fallo de autenticación antes de enviar generación', 'confirmed' => '1'];
+            $ordinary = User::factory()->create();
+            Membership::factory()->for($company)->for($ordinary)->create(['role' => 'cashier']);
+            $this->actingAs($ordinary)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])->post($url, $data)->assertForbidden();
+            $otherBranch = Branch::factory()->for($company)->create();
+            $this->actingAs($cashier)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $otherBranch->id])->post($url, $data)->assertNotFound();
+            $otherCompany = Company::factory()->create();
+            $foreignBranch = Branch::factory()->for($otherCompany)->create();
+            $foreignOwner = User::factory()->create();
+            Membership::factory()->for($otherCompany)->for($foreignOwner)->owner()->create();
+            $this->actingAs($foreignOwner)->withSession(['active_company_id' => $otherCompany->id, 'active_branch_id' => $foreignBranch->id])->post($url, $data)->assertNotFound();
+            $this->actingAs($cashier)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id]);
+            DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['generation_phase' => 'generation_unknown']);
+            $this->post($url, $data)->assertSessionHasErrors('evidence');
+            DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['generation_phase' => 'error_confirmed']);
+            $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect();
+            $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect();
+            $this->get(route('online-orders.show', $operation->online_order_request_id))->assertOk()->assertSee('Fallo de autenticación antes de enviar generación');
+            $this->post($url, ['evidence' => 'Documento diferente para la revisión', 'confirmed' => '1'])->assertSessionHasErrors('evidence');
+            $this->assertDatabaseCount('online_unissued_resolutions', 1);
+            foreach (['update', 'delete'] as $action) {
+                try {
+                    $row = DB::table('online_unissued_resolutions')->where('dynamic_qr_intent_id', $intent->id);
+                    $action === 'update' ? $row->update(['evidence' => 'alterada']) : $row->delete();
+                    $this->fail('La resolución debe ser inmutable.');
+                } catch (QueryException) {
+                    $this->assertDatabaseCount('online_unissued_resolutions', 1);
+                }
+            }
+            $this->assertSame('reserved', DB::table('inventory_reservations')->where('order_id', $operation->pos_order_id)->value('status'));
+            $this->assertDatabaseCount('payments', 0);
+            app(ApplyInventoryMovementAction::class)->execute($company, $branch, $inventory, InventoryMovementType::AdjustmentIn,
+                '2.000', '1.000000', $cashier, reason: 'Stock para nuevo pedido legítimo');
+            $this->withCookie(config('session.cookie'), $nextSession)->postJson(route('storefront.preparation.store'), $input)->assertOk();
+            $this->assertDatabaseCount('online_order_requests', 2);
+            DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['generation_phase' => 'generation_unknown']);
+            $input['idempotency_key'] = (string) Str::uuid();
+            $this->withCookie(config('session.cookie'), Str::random(40))->postJson(route('storefront.preparation.store'), $input)->assertUnprocessable();
+            return;
+        }
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending')
             ->assertJsonPath('amount', '24.00')->assertJsonPath('qr_image', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending');
@@ -127,6 +231,39 @@ class OnlineQrHttpTest extends TestCase
         $this->assertDatabaseCount('inventory_reservations', 1);
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseCount('print_attempts', 0);
+        if ($resolutionType === 'same_qr_different_transaction') {
+            DB::transaction(function () use ($intent): void {
+                $locked = DynamicQrIntent::query()->lockForUpdate()->findOrFail($intent->id);
+                app(\App\Services\BankQrObservationRecorder::class)->record($locked, '0', [
+                    'qrId' => $locked->bank_qr_id, 'transactionId' => 'previous-ambiguous-transaction',
+                ]);
+            });
+            $bank->paidQr = true;
+            app(DynamicQrAction::class)->check(DynamicQrIntent::query()->findOrFail($intent->id));
+            $this->assertSame('bank_transaction_identity_collision', DB::table('dynamic_qr_intents')->where('id', $intent->id)->value('issue_code'));
+            $this->assertSame('reconciliation_required', DB::table('dynamic_qr_intents')->where('id', $intent->id)->value('status'));
+            $this->assertDatabaseCount('payments', 0);
+            $this->assertDatabaseCount('kitchen_dispatches', 0);
+            $this->assertDatabaseCount('print_attempts', 0);
+            $this->assertSame(0, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
+            $this->assertSame(2, DB::table('bank_qr_observations')->where('dynamic_qr_intent_id', $intent->id)->count());
+            return;
+        }
+        if ($resolutionType === 'legacy_classification') {
+            DB::table('online_order_requests')->where('id', $operation->online_order_request_id)->update(['checkout_guard_id' => null]);
+            $this->actingAs($cashier)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id])
+                ->post(route('online-orders.legacy-classification', $operation->online_order_request_id), [
+                    'classification' => 'investigate', 'evidence' => 'Pago bancario aun incierto',
+                ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame($intent->active_checkout_guard_id, DB::table('dynamic_qr_intents')->where('id', $intent->id)->value('active_checkout_guard_id'));
+            $this->assertSame('pending', DB::table('dynamic_qr_intents')->where('id', $intent->id)->value('status'));
+            $this->assertNull(DB::table('online_order_requests')->where('id', $operation->online_order_request_id)->value('checkout_guard_id'));
+            $this->assertDatabaseCount('payments', 0);
+            $this->assertSame(1, DB::table('inventory_reservations')->count());
+            $this->assertDatabaseCount('online_legacy_classifications', 1);
+
+            return;
+        }
         DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['expires_at' => now()->subMinute()]);
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertExactJson(['status' => 'review']);
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'review')->assertJsonPath('qr_image', null);
@@ -303,6 +440,9 @@ class OnlineQrHttpTest extends TestCase
         app(ApplyInventoryMovementAction::class)->execute($company, $branch, $inventory, InventoryMovementType::AdjustmentIn,
             '2.000', '1.000000', $cashier, reason: 'Prueba de respuesta incierta');
         $bank->timeout = true;
+        // These independent bank intents represent different customers, not
+        // revisions of the original checkout.
+        $this->withCookie(config('session.cookie'), Str::random(40));
         $input['idempotency_key'] = (string) Str::uuid();
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $input['idempotency_key']])
@@ -321,6 +461,7 @@ class OnlineQrHttpTest extends TestCase
             '2.000', '1.000000', $cashier, reason: 'Prueba de fallo previo');
         Cache::flush();
         $bank->authFail = true;
+        $this->withCookie(config('session.cookie'), Str::random(40));
         $input['idempotency_key'] = (string) Str::uuid();
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $input['idempotency_key']])
@@ -329,6 +470,8 @@ class OnlineQrHttpTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
         app(ApplyInventoryMovementAction::class)->execute($company, $branch, $inventory, InventoryMovementType::AdjustmentIn,
             '2.000', '1.000000', $cashier, reason: 'Prueba de cierre');
+        $lateSession = Str::random(40);
+        $this->withCookie(config('session.cookie'), $lateSession);
         $input['idempotency_key'] = (string) Str::uuid();
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
         foreach ([PrinterPurpose::Kitchen, PrinterPurpose::CustomerTicket] as $purpose) {
@@ -338,7 +481,44 @@ class OnlineQrHttpTest extends TestCase
         }
         DB::table('online_order_requests')->where('idempotency_key', $key)->update(['preparation_expires_at' => now()->subMinute()]);
         $bank->authFail = false;
+        $this->withCookie(config('session.cookie'), $this->customerSession);
         $bank->paidQr = true;
+        if ($resolutionType === 'commercial_modified') {
+            $beforeOrders = DB::table('orders')->count();
+            $beforeDispatches = DB::table('kitchen_dispatches')->count();
+            DB::table('online_order_request_items')->where('online_order_request_id', $operation->online_order_request_id)->update(['product_name' => 'Alterado']);
+            DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['last_checked_at' => null]);
+            app(DynamicQrAction::class)->check(DynamicQrIntent::query()->findOrFail($intent->id));
+            $this->assertSame('reconciliation_required', DB::table('dynamic_qr_intents')->where('id', $intent->id)->value('status'));
+            $this->assertSame('payment_context_rejected', DB::table('dynamic_qr_intents')->where('id', $intent->id)->value('issue_code'));
+            $this->assertDatabaseCount('payments', 0);
+            $this->assertSame($beforeOrders, DB::table('orders')->count());
+            $this->assertSame($beforeDispatches, DB::table('kitchen_dispatches')->count());
+            $this->assertSame(0, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
+            $this->assertDatabaseCount('print_attempts', 0);
+
+            return;
+        }
+        if ($resolutionType === 'invalidated_paid') {
+            $this->postJson(route('storefront.preparation.cancel'), ['idempotency_key' => $key])->assertStatus(409);
+            $this->assertSame('preparation_invalidated', DB::table('online_order_requests')->where('idempotency_key', $key)->value('status'));
+            $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'review');
+            DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['last_checked_at' => null]);
+            app(DynamicQrAction::class)->check(DynamicQrIntent::query()->findOrFail($intent->id));
+            $late = DynamicQrIntent::query()->findOrFail($intent->id);
+            $this->assertSame('reconciliation_required', $late->status->value);
+            $this->assertSame('payment_context_rejected', $late->issue_code);
+            $this->assertSame('simulated-transaction', $late->reconciliation_data['transactionId']);
+            $this->assertDatabaseCount('payments', 0);
+            $this->assertDatabaseCount('print_attempts', 0);
+            $this->assertSame(0, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
+            $this->assertSame('reserved', DB::table('inventory_reservations')->where('order_id', $operation->pos_order_id)->value('status'));
+            DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['last_checked_at' => null]);
+            app(DynamicQrAction::class)->check(DynamicQrIntent::query()->findOrFail($intent->id));
+            $this->assertDatabaseCount('payments', 0);
+            $this->assertSame(0, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
+            return;
+        }
         if ($resolutionType === 'production_without_observations') {
             config(['baneco.observations_enabled' => false]);
             DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['last_checked_at' => null]);
@@ -356,17 +536,29 @@ class OnlineQrHttpTest extends TestCase
 
             return;
         }
-        if ($resolutionType === 'distinct_qr_same_transaction') {
+        if (in_array($resolutionType, ['distinct_qr_same_transaction', 'unreadable_observation', 'invalid_observation_identity'], true)) {
             $other = DB::table('dynamic_qr_intents')->where('id', '<>', $intent->id)->first();
             $this->assertNotNull($other);
             $otherQr = $other->bank_qr_id ?? 'bank-simulated-independent';
             $this->assertNotSame($intent->bank_qr_id, $otherQr);
             DB::table('dynamic_qr_intents')->where('id', $other->id)->update([
                 'bank_qr_id' => $otherQr,
-                'reconciliation_data' => json_encode(['qrId' => $otherQr, 'transactionId' => 'simulated-transaction'], JSON_THROW_ON_ERROR),
+                'reconciliation_data' => json_encode(['qrId' => $otherQr, 'transactionId' => 'different-original'], JSON_THROW_ON_ERROR),
             ]);
+            if (in_array($resolutionType, ['unreadable_observation', 'invalid_observation_identity'], true)) {
+                DB::table('bank_qr_observations')->insert(['dynamic_qr_intent_id' => $other->id,
+                    'kind' => 'observation', 'evidence' => $resolutionType === 'unreadable_observation' ? 'corrupta'
+                        : Crypt::encryptString(json_encode(['payment' => ['transactionId' => 123]], JSON_THROW_ON_ERROR)), 'observed_at' => now()]);
+            } else {
+                DB::transaction(function () use ($other): void {
+                    $otherIntent = DynamicQrIntent::query()->lockForUpdate()->findOrFail($other->id);
+                    app(\App\Services\BankQrObservationRecorder::class)->record($otherIntent, '1', [
+                        'qrId' => $otherIntent->bank_qr_id, 'transactionId' => 'simulated-transaction',
+                    ]);
+                });
+            }
         }
-        if (in_array($resolutionType, ['identity_collision', 'identity_missing', 'qr_mismatch'], true)) {
+        if (in_array($resolutionType, ['identity_collision', 'identity_missing', 'qr_mismatch', 'distinct_qr_same_transaction', 'unreadable_observation', 'invalid_observation_identity'], true)) {
             if ($resolutionType === 'identity_collision') {
                 $otherId = DB::table('dynamic_qr_intents')->where('id', '<>', $intent->id)->value('id');
                 DB::table('dynamic_qr_intents')->where('id', $otherId)->update([
@@ -374,7 +566,7 @@ class OnlineQrHttpTest extends TestCase
                 ]);
             } elseif ($resolutionType === 'identity_missing') {
                 $bank->transactionId = null;
-            } else {
+            } elseif ($resolutionType === 'qr_mismatch') {
                 $bank->paidBankId = 'bank-other-qr';
             }
             config(['storefront.online_dynamic_qr_enabled' => false, 'storefront.delivery_payment_preparation_enabled' => false]);
@@ -383,6 +575,9 @@ class OnlineQrHttpTest extends TestCase
             $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'review');
             $expectedIssue = match ($resolutionType) {
                 'identity_collision' => 'bank_transaction_identity_collision',
+                'distinct_qr_same_transaction' => 'bank_transaction_identity_collision',
+                'unreadable_observation' => 'bank_observation_unreadable',
+                'invalid_observation_identity' => 'bank_observation_unreadable',
                 'identity_missing' => 'bank_transaction_identity_missing',
                 'qr_mismatch' => 'bank_payment_mismatch',
             };
@@ -525,6 +720,8 @@ class OnlineQrHttpTest extends TestCase
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'paid');
         config(['storefront.online_dynamic_qr_enabled' => true, 'storefront.delivery_payment_preparation_enabled' => true]);
         $this->assertSame('paid', DB::table('online_order_requests')->where('idempotency_key', $key)->value('status'));
+        $this->postJson(route('storefront.preparation.cancel'), ['idempotency_key' => $key])->assertStatus(409);
+        $this->assertSame('paid', DB::table('online_order_requests')->where('idempotency_key', $key)->value('status'));
         $this->assertSame('paid', DB::table('orders')->where('id', $operation->pos_order_id)->value('status'));
         $this->assertDatabaseCount('payments', 1);
         $confirmedIntent = DynamicQrIntent::query()->findOrFail($intent->id);
@@ -583,15 +780,18 @@ class OnlineQrHttpTest extends TestCase
         }
         $bank->timeout = false;
         $lateKey = $input['idempotency_key'];
+        $this->withCookie(config('session.cookie'), $lateSession);
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $lateKey])->assertOk()->assertJsonPath('status', 'pending');
         $bank->paidBankId = 'bank-fake-3';
         app(ApplyInventoryMovementAction::class)->execute($company, $branch, $inventory, InventoryMovementType::AdjustmentIn,
             '2.000', '1.000000', $cashier, reason: 'Preparación para caja cerrada');
         $input['idempotency_key'] = (string) Str::uuid();
+        $this->withCookie(config('session.cookie'), Str::random(40));
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
         $cash->update(['active_cash_register_id' => null, 'status' => 'closed', 'closed_at' => now()]);
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $input['idempotency_key']])->assertUnprocessable();
         app(DynamicQrAction::class)->check(DynamicQrIntent::query()->where('bank_qr_id', $bank->paidBankId)->firstOrFail());
+        $this->withCookie(config('session.cookie'), $lateSession);
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $lateKey])->assertOk()->assertJsonPath('status', 'review');
         $this->assertSame('cash_session_closed', DB::table('dynamic_qr_intents')->where('bank_qr_id', $bank->paidBankId)->value('issue_code'));
         $lateEvidence = json_decode(DB::table('dynamic_qr_intents')->where('bank_qr_id', $bank->paidBankId)->value('reconciliation_data'), true, flags: JSON_THROW_ON_ERROR);
@@ -624,6 +824,18 @@ class OnlineQrHttpTest extends TestCase
         $intentQuery->update(['reconciliation_data' => json_encode($lateEvidence)]);
         $this->post($url, $resolution)->assertRedirect(route('online-orders.show', $lateRequestId));
         $this->assertDatabaseCount('online_qr_resolutions', 1);
+        $this->post($url, $resolution)->assertSessionHasNoErrors()->assertRedirect();
+        $this->post($url, array_merge($resolution, ['evidence' => 'Otro comprobante 456']))->assertSessionHasErrors('resolution');
+        $resolutionId = DB::table('online_qr_resolutions')->value('id');
+        foreach (['update', 'delete'] as $attempt) {
+            try {
+                $row = DB::table('online_qr_resolutions')->where('id', $resolutionId);
+                $attempt === 'update' ? $row->update(['resolution' => 'alterado']) : $row->delete();
+                $this->fail('La resolución financiera debe ser inmutable.');
+            } catch (QueryException) {
+                $this->assertDatabaseHas('online_qr_resolutions', ['id' => $resolutionId, 'resolution' => $resolutionType]);
+            }
+        }
         $disposition = ['disposition' => $resolutionType, 'amount' => '24.00', 'action_date' => now()->toDateString(),
             'reason' => 'Resolución documentada', 'evidence' => 'Comprobante interno 123', 'confirmed' => '1'];
         $this->post(route('online-orders.qr-disposition', $lateRequestId), $disposition)->assertSessionHasNoErrors()->assertRedirect();
@@ -676,7 +888,7 @@ class OnlineQrHttpTest extends TestCase
         $this->assertSame('closed', DB::table('cash_sessions')->where('id', $cash->id)->value('status'));
         $this->assertSame($cash->id, DB::table('dynamic_qr_intents')->where('bank_qr_id', $bank->paidBankId)->value('cash_session_id'));
         $this->get(route('online-orders.show', $lateRequestId))->assertOk()->assertSee('Entrega documentada por');
-        $this->post($url, $resolution)->assertSessionHasErrors('resolution');
+        $this->post($url, $resolution)->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseCount('payments', 1);
         $this->assertSame('cash_session_closed', DB::table('dynamic_qr_intents')->where('bank_qr_id', $bank->paidBankId)->value('issue_code'));
     }

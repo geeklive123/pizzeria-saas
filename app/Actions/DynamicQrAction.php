@@ -21,6 +21,7 @@ use App\Models\Company;
 use App\Models\DynamicQrIntent;
 use App\Models\FinancialPaymentAttempt;
 use App\Models\KitchenDispatch;
+use App\Models\OnlineOrderRequest;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
@@ -61,8 +62,8 @@ class DynamicQrAction
     /** Prepare only; the caller must commit before invoking the emitter. */
     public function prepareOnline(Order $order, CashSession $session, User $actor, object $operation, OnlineOrderActionContext $context): DynamicQrIntent
     {
-        if (DB::transactionLevel() < 1 || ! app()->runningUnitTests() || ! config('baneco.enabled')) {
-            throw new DomainException('La emisión online todavía está limitada al banco simulado.');
+        if (DB::transactionLevel() < 1 || (! app()->runningUnitTests() && ! config('storefront.online_real_bank_enabled')) || ! config('baneco.enabled')) {
+            throw new DomainException('La emisión bancaria online no está habilitada.');
         }
         $context->assertOrder($order, $actor);
         $key = 'online:'.$operation->id;
@@ -85,13 +86,17 @@ class DynamicQrAction
             throw new DomainException('Falta configurar Banco Económico para esta sucursal.');
         }
         $setting->readableCredentials();
+        $checkoutGuardId = OnlineOrderRequest::query()->whereKey($operation->online_order_request_id)->value('checkout_guard_id');
+        if (! $checkoutGuardId || DynamicQrIntent::query()->where('active_checkout_guard_id', $checkoutGuardId)->exists()) {
+            throw new DomainException('El QR anterior puede seguir vigente. Contacta al restaurante para revisar el pago.');
+        }
         $balance = BigDecimal::of($this->balances->balance($order));
         if (! $balance->isPositive()) {
             throw new DomainException('El importe del QR no es válido.');
         }
         $intent = DynamicQrIntent::query()->create([
             'company_id' => $order->company_id, 'branch_id' => $order->branch_id, 'order_id' => $order->id,
-            'active_order_id' => $order->id, 'cash_session_id' => $session->id, 'user_id' => $actor->id,
+            'active_order_id' => $order->id, 'active_checkout_guard_id' => $checkoutGuardId, 'cash_session_id' => $session->id, 'user_id' => $actor->id,
             'bank_qr_setting_id' => $setting->id, 'amount' => (string) $balance->toScale(2), 'currency' => 'BOB',
             'commercial_reference' => now()->format('ymdHis').random_int(1000, 9999), 'idempotency_key' => $key,
             'status' => DynamicQrStatus::Creating, 'generation_phase' => DynamicQrGenerationPhase::Prepared->value,
@@ -125,6 +130,13 @@ class DynamicQrAction
                 $session = CashSession::query()->lockForUpdate()->findOrFail($session->id);
                 $order = Order::query()->lockForUpdate()->findOrFail($order->id);
                 $dispatch = $dispatch ? KitchenDispatch::query()->lockForUpdate()->findOrFail($dispatch->id) : null;
+                if (DB::table('online_qr_operations')->where('company_id', $order->company_id)
+                    ->where('branch_id', $order->branch_id)->where('pos_order_id', $order->id)->exists()
+                    || OnlineOrderRequest::query()->where('company_id', $order->company_id)
+                        ->where('branch_id', $order->branch_id)->where('pos_order_id', $order->id)
+                        ->whereNotNull('checkout_guard_id')->exists()) {
+                    throw new DomainException('El pago de este pedido online requiere revision del checkout.');
+                }
                 if ($session->status !== CashSessionStatus::Open || $session->company_id !== $order->company_id || $session->branch_id !== $order->branch_id || $session->opened_by !== $user->id) {
                     throw new DomainException('Debes usar tu propio turno abierto de esta sucursal.');
                 }
@@ -468,7 +480,7 @@ class DynamicQrAction
                 if ($guardOnline && ! config('baneco.observations_enabled')) {
                     $reason ??= 'bank_observation_disabled';
                 }
-                if (! $reason && $guardOnline && config('baneco.experimental_transaction_identity_guard', false)) {
+                if (! $reason && $guardOnline) {
                     $transactionId = $payment['transactionId'] ?? null;
                     if (! is_string($transactionId) || trim($transactionId) === '') {
                         $reason = 'bank_transaction_identity_missing';
@@ -480,6 +492,15 @@ class DynamicQrAction
                             if (($other->reconciliation_data['transactionId'] ?? null) === $transactionId) {
                                 $reason = 'bank_transaction_identity_collision';
                                 break;
+                            }
+                        }
+                        if (! $reason) {
+                            try {
+                                if (app(BankQrObservationRecorder::class)->hasAmbiguousTransactionId($intent, $transactionId)) {
+                                    $reason = 'bank_transaction_identity_collision';
+                                }
+                            } catch (Throwable) {
+                                $reason = 'bank_observation_unreadable';
                             }
                         }
                     }
@@ -505,7 +526,7 @@ class DynamicQrAction
                                     bankIntent: $intent, online: $context);
                                 $updated = DB::table('online_order_requests')->where('id', $onlineOperation->online_order_request_id)
                                     ->where('company_id', $order->company_id)->where('branch_id', $order->branch_id)
-                                    ->where('pos_order_id', $order->id)->whereIn('status', ['payment_preparation', 'preparation_invalidated'])
+                                    ->where('pos_order_id', $order->id)->where('status', 'payment_preparation')
                                     ->update(['status' => 'paid', 'updated_at' => now()]);
                                 if ($updated !== 1) {
                                     throw new DomainException('La solicitud online requiere revisión.');
