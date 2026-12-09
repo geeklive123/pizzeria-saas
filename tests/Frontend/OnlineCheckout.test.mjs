@@ -41,9 +41,11 @@ function setup(saved = new Map(), initialResponses = [], preparation = false, op
     let nextKey = 0;
     let cleared = 0;
     let poll;
+    const session = new Map(), navigations = [];
     const context = {
         setTimeout: (fn, delay) => options.fakePolling && delay === 5000 ? (poll = fn, { unref() {} }) : setTimeout(fn, delay), clearTimeout,
-        window: { addEventListener: (name, fn) => { windowEvents[name] = fn; } },
+        window: { addEventListener: (name, fn) => { windowEvents[name] = fn; }, location: { assign: (url) => navigations.push(url) } },
+        sessionStorage: { getItem: (name) => session.get(name) ?? null, setItem: (name, value) => session.set(name, value) },
         PREPARATION_KEY: 'masa-y-mana-delivery-preparation-v1',
         document: { querySelector: (selector) => elements[selector] },
         cart: [{ variantUlid: 'variant', quantity: 2, price: '0.01' }],
@@ -54,8 +56,40 @@ function setup(saved = new Map(), initialResponses = [], preparation = false, op
         fetch: async (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); notifyFirstCall(); const response = responses.shift(); if (response instanceof Error) throw response; return response; },
     };
     runInNewContext(`${checkout}\ninitCheckout();`, context);
-    return { form, submit, error, confirmation, qr, qrStatus, qrImage, qrCheck, close, reopen, success, grid, order, amount, mode, download, remaining, poll: () => poll(), saved, responses, calls, firstCall, context, windowEvents, cleared: () => cleared };
+    return { form, submit, error, confirmation, qr, qrStatus, qrImage, qrCheck, close, reopen, success, grid, order, amount, mode, download, remaining, poll: () => poll(), saved, responses, calls, firstCall, context, windowEvents, session, navigations, cleared: () => cleared };
 }
+
+test('paid POS order closes the QR and redirects without exposing its key in the URL', async () => {
+    const ui = setup(new Map(), [ok({ created: true, ready: true, subtotal: '24.00' }), ok({ ready: true }),
+        ok({ status: 'pending', qr_image: 'data:image/png;base64,AAAA', amount: '24.00', expires_at: '2099-01-01T00:00:00Z' })], true,
+    { fakePolling: true, onlineQrEnabled: 'true', onlineOrderUrl: '/prepare/order', onlineQrUrl: '/prepare/qr', confirmationUrl: '/confirmation' });
+    await ui.form.submit({ preventDefault() {} });
+    ui.responses.push(ok({ status: 'paid', code: 'WEB-000001', order_number: '#000042', amount: '24.00', fulfillment: 'pickup' }));
+    await ui.poll();
+    assert.equal(ui.qr.hidden, true);
+    assert.deepEqual(ui.navigations, ['/confirmation']);
+    assert.equal(ui.session.get('masa-y-mana-confirmation-key'), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    assert.equal(ui.cleared(), 1);
+});
+
+test('confirmation page renders only the server-verified order', async () => {
+    const fields = Object.fromEntries(['status', 'order', 'amount', 'mode', 'next'].map((name) => [`[data-final-${name}]`, { textContent: '' }]));
+    const lines = [];
+    fields['[data-final-items]'] = { appendChild: (line) => lines.push(line.textContent) };
+    const page = { dataset: { statusUrl: '/qr/status' }, querySelector: (name) => fields[name] };
+    const context = {
+        document: { querySelector: (name) => name === '[data-final-confirmation]' ? page : { content: 'csrf' }, createElement: () => ({ textContent: '' }) },
+        sessionStorage: { getItem: () => 'previous-key' },
+        fetch: async () => ok({ status: 'paid', order_number: '#000042', amount: '50.00', fulfillment: 'delivery', items: [{ quantity: 1, product_name: 'Pizza', variant_name: 'Grande', subtotal: '40.00' }] }),
+    };
+    runInNewContext(`${checkout}\ninitPaymentConfirmation();`, context);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.match(fields['[data-final-order]'].textContent, /#000042/);
+    assert.match(fields['[data-final-amount]'].textContent, /50.00/);
+    assert.match(fields['[data-final-mode]'].textContent, /Delivery/);
+    assert.match(fields['[data-final-next]'].textContent, /dirección/);
+    assert.deepEqual(lines, ['1 × Pizza (Grande) · Bs 40.00']);
+});
 
 test('closing and reopening the modal preserves the outstanding payment', async () => {
     const ui = setup(new Map(), [ok({ created: true, ready: true, subtotal: '24.00' }), ok({ ready: true }),
@@ -81,6 +115,21 @@ test('pickup prepares an online QR without a delivery quote or coordinates', asy
     assert.equal(ui.calls[0].body.fulfillment, 'pickup');
     assert.equal(ui.calls[0].body.latitude, undefined); assert.equal(ui.calls[0].body.quote_token, undefined);
     assert.equal(ui.qr.hidden, false); assert.equal(ui.submit.hidden, true);
+});
+
+test('opens the payment modal while QR generation is in progress', async () => {
+    let finish;
+    const qrResponse = new Promise((resolve) => { finish = resolve; });
+    const ui = setup(new Map(), [ok({ created: true, ready: true, total: '50.00' }), ok({ ready: true }), qrResponse], true,
+        { onlineQrEnabled: 'true', onlineOrderUrl: '/prepare/order', onlineQrUrl: '/prepare/qr', fakePolling: true });
+    const submit = ui.form.submit({ preventDefault() {} });
+    while (!ui.calls.some((call) => call.url === '/prepare/qr')) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.qr.hidden, false);
+    assert.equal(ui.qrImage.hidden, true);
+    assert.match(ui.qrStatus.textContent, /Generando/);
+    finish(ok({ status: 'pending', qr_image: 'data:image/png;base64,AAAA', amount: '50.00', expires_at: '2099-01-01T00:00:00Z' }));
+    await submit;
+    assert.equal(ui.qrImage.hidden, false);
 });
 
 test('automatic status polling confirms the matching order and clears its cart once', async () => {
@@ -162,13 +211,33 @@ test('a stopped online channel recovers the existing QR without browser storage'
 });
 
 test('a stopped online channel retains the previous QR status check after reload', async () => {
-    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' })]]);
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', qrRequested: true })]]);
     const ui = setup(saved, [ok({ status: 'paid' })], false, { onlineQrEnabled: 'false', preparationEnabled: 'false' });
     assert.equal(ui.qr.hidden, false);
     assert.equal(ui.qrCheck.hidden, false);
     await ui.qrCheck.click();
     assert.equal(ui.qrStatus.textContent, 'Pago confirmado');
     assert.deepEqual(ui.calls.map((call) => call.url), ['/qr/status']);
+});
+
+test('a preparation without a QR does not open a payment modal after reload', async () => {
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' })]]);
+    const ui = setup(saved, [ok({ created: true, ready: true, total: '24.00' })], true, { onlineQrEnabled: 'false' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.qr.hidden, true);
+    assert.match(ui.confirmation.textContent, /pago online no está disponible/);
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/prepare/resolve']);
+});
+
+test('a lost cancellation response is recovered only when the server confirms cancellation', async () => {
+    const ui = setup(new Map(), [ok({ created: true, ready: true, total: '24.00' })], true);
+    await ui.form.submit({ preventDefault() {} });
+    ui.responses.push(ok({ created: true, ready: true }), new Error('connection lost'), ok({ created: true, ready: false, cancelled: true }));
+    ui.form['storefront:location-changed']();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/prepare', '/prepare/resolve', '/prepare/cancel', '/prepare/resolve']);
+    assert.equal(ui.saved.has('masa-y-mana-delivery-preparation-v1'), false);
+    assert.equal(ui.error.hidden, true);
 });
 
 test('delivery preparation keeps its identity and cart after a lost response', async () => {

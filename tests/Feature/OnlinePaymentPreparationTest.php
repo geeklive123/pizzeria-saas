@@ -314,6 +314,24 @@ class OnlinePaymentPreparationTest extends TestCase
         $this->postJson(route('storefront.preparation.store'), $data)->assertUnprocessable();
     }
 
+    public function test_cancelled_preparation_is_idempotent_recoverable_and_listed_separately(): void
+    {
+        config()->set('storefront.delivery_payment_preparation_enabled', true);
+        $this->openCash();
+        $data = $this->input();
+        $this->postJson(route('storefront.preparation.store'), $data)->assertOk();
+        $key = ['idempotency_key' => $data['idempotency_key']];
+        $this->postJson(route('storefront.preparation.cancel'), $key)->assertOk()->assertJsonPath('cancelled', true);
+        $this->postJson(route('storefront.preparation.cancel'), $key)->assertOk()->assertJsonPath('cancelled', true);
+        $this->postJson(route('storefront.preparation.resolve'), $key)->assertOk()->assertJsonPath('cancelled', true)->assertJsonPath('ready', false);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('dynamic_qr_intents', 0);
+        $row = OnlineOrderRequest::query()->sole();
+        $this->actingAs($this->owner)->withSession(['active_company_id' => $this->company->id, 'active_branch_id' => $this->branch->id]);
+        $this->get(route('online-orders.index'))->assertOk()->assertSee($row->publicCode())->assertSee('Preparación cancelada');
+        $this->get(route('online-orders.index', ['status' => 'preparation_cancelled']))->assertOk()->assertSee($row->publicCode());
+    }
+
     public function test_closed_cash_and_outside_coverage_fail_closed(): void
     {
         config()->set('storefront.delivery_payment_preparation_enabled', true);

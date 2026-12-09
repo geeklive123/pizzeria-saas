@@ -716,7 +716,8 @@ class OnlineQrHttpTest extends TestCase
             $this->postJson(route('baneco.webhook'), ['payment' => ['qrId' => 'bank-fake-1']])->assertOk();
             config(['baneco.webhook_enabled' => false]);
         }
-        $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'paid');
+        $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'paid')
+            ->assertJsonPath('items.0.quantity', 2)->assertJsonPath('items.0.subtotal', '24.00');
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'paid');
         config(['storefront.online_dynamic_qr_enabled' => true, 'storefront.delivery_payment_preparation_enabled' => true]);
         $this->assertSame('paid', DB::table('online_order_requests')->where('idempotency_key', $key)->value('status'));

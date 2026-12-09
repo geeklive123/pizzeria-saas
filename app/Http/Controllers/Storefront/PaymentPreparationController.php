@@ -114,6 +114,12 @@ class PaymentPreparationController extends Controller
             $body += ['code' => 'WEB-'.str_pad((string) $intent->request_id, 6, '0', STR_PAD_LEFT),
                 'order_number' => $intent->operational_number === null ? null : '#'.str_pad((string) $intent->operational_number, 6, '0', STR_PAD_LEFT),
                 'amount' => (string) BigDecimal::of($intent->request_total)->toScale(2), 'fulfillment' => $intent->fulfillment];
+            try {
+                $body['items'] = \App\Models\OnlineOrderRequestItem::query()->where('online_order_request_id', $intent->request_id)
+                    ->orderBy('id')->get(['product_name', 'variant_name', 'quantity', 'subtotal']);
+            } catch (QueryException) {
+                return $this->unavailable();
+            }
         }
 
         return response()->json($body)->header('Cache-Control', 'no-store');
@@ -225,6 +231,9 @@ class PaymentPreparationController extends Controller
         }
         abort_unless($preparation->checkout_guard_id !== null && (int) $preparation->checkout_guard_id === $guardId, 404);
         abort_unless(in_array($preparation->status, ['payment_preparation', 'preparation_cancelled', 'preparation_invalidated'], true), 404);
+        if ($preparation->status === 'preparation_cancelled' && $preparation->pos_order_id === null) {
+            return response()->json(['created' => true, 'ready' => false, 'cancelled' => true])->header('Cache-Control', 'no-store');
+        }
         try {
             $readiness->assertUsable($company, $branch, $preparation);
         } catch (ValidationException $exception) {

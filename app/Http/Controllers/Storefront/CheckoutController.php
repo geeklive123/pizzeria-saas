@@ -17,6 +17,15 @@ use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
+    public function confirmation(Request $request): View
+    {
+        return view('storefront.confirmation', [
+            'company' => $request->attributes->get('storefrontCompany'),
+            'branch' => $request->attributes->get('storefrontBranch'),
+            'demoMode' => (bool) config('storefront.demo_mode', true),
+        ]);
+    }
+
     public function store(OnlineOrderRequest $request, CreateOnlineOrderRequestAction $action): JsonResponse
     {
         abort_if(config('storefront.demo_mode', true), 403, 'La tienda está en modo demostración.');

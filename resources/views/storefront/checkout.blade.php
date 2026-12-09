@@ -10,7 +10,7 @@
         <div class="checkout-steps" aria-label="Progreso"><span class="done">✓ Carrito</span><i></i><span class="active" data-checkout-mode-label>2 Datos de recojo</span><i></i><span>3 Confirmación</span></div>
 
         <div class="checkout-grid">
-            <form class="checkout-form" data-checkout-form data-demo="{{ $demoMode ? 'true' : 'false' }}" data-resolve-url="{{ route('storefront.checkout.resolve') }}" data-preparation-enabled="{{ config('storefront.delivery_payment_preparation_enabled') ? 'true' : 'false' }}" data-online-qr-enabled="{{ config('storefront.online_dynamic_qr_enabled') ? 'true' : 'false' }}" data-online-order-url="{{ route('storefront.preparation.order') }}" data-online-qr-url="{{ route('storefront.preparation.qr') }}" data-cash-availability-url="{{ route('storefront.preparation.availability') }}" data-preparation-url="{{ route('storefront.preparation.store') }}" data-preparation-resolve-url="{{ route('storefront.preparation.resolve') }}" data-preparation-cancel-url="{{ route('storefront.preparation.cancel') }}" data-identity-recover-url="{{ route('storefront.checkout.identity.recover') }}" data-identity-recovery-available="{{ $identityRecoveryAvailable ? 'true' : 'false' }}" action="{{ route('storefront.checkout.store') }}" method="POST" novalidate>
+            <form class="checkout-form" data-checkout-form data-confirmation-url="{{ route('storefront.checkout.confirmation') }}" data-demo="{{ $demoMode ? 'true' : 'false' }}" data-resolve-url="{{ route('storefront.checkout.resolve') }}" data-preparation-enabled="{{ config('storefront.delivery_payment_preparation_enabled') ? 'true' : 'false' }}" data-online-qr-enabled="{{ config('storefront.online_dynamic_qr_enabled') ? 'true' : 'false' }}" data-online-order-url="{{ route('storefront.preparation.order') }}" data-online-qr-url="{{ route('storefront.preparation.qr') }}" data-cash-availability-url="{{ route('storefront.preparation.availability') }}" data-preparation-url="{{ route('storefront.preparation.store') }}" data-preparation-resolve-url="{{ route('storefront.preparation.resolve') }}" data-preparation-cancel-url="{{ route('storefront.preparation.cancel') }}" data-identity-recover-url="{{ route('storefront.checkout.identity.recover') }}" data-identity-recovery-available="{{ $identityRecoveryAvailable ? 'true' : 'false' }}" action="{{ route('storefront.checkout.store') }}" method="POST" novalidate>
                 @csrf
                 <section class="checkout-card">
                     <span class="form-step">Modalidad</span>
@@ -90,7 +90,7 @@
         <p class="payment-amount" data-online-qr-amount></p>
         <img data-online-qr-image alt="QR de pago" width="260" height="260" hidden>
         <a class="button button-primary" data-online-qr-download download="qr-pedido.png" hidden>Descargar QR</a>
-        <p>Abre la aplicación de tu banco y escanea o carga este QR para pagar.</p>
+        <p data-online-qr-instructions hidden>Abre la aplicación de tu banco y escanea o carga este QR para pagar.</p>
         <p data-online-qr-time></p><p data-online-qr-status role="status" aria-live="polite"></p>
         <button type="button" class="text-button" data-online-qr-check data-status-url="{{ route('storefront.preparation.qr.status') }}" hidden>Verificar estado del pago</button>
     </div>
