@@ -19,7 +19,6 @@ use App\Services\OnlinePaymentPreparationService;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\LockTimeoutException;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,10 +71,11 @@ class PaymentPreparationController extends Controller
         // one query and never turn a public request into a bank API call.
         try {
             $guardId = app(OnlineCheckoutGuard::class)->forRequest($request, $company, $branch);
-            $intent = $this->authorizedQrQuery($company->id, $branch->id, $guardId, $data['idempotency_key'])
+            $intent = app(\App\Services\OnlineCheckoutSettlement::class)->authorizedQrQuery($company->id, $branch->id, $guardId, $data['idempotency_key'])
                 ->select('intent.status', 'intent.expires_at', 'request.status as request_status', 'request.id as request_id',
                     'request.total as request_total', 'request.fulfillment', 'pos.status as pos_status', 'pos.operational_number',
                     'payment.amount as payment_amount', 'intent.qr_image', 'intent.amount as intent_amount',
+                    'intent.active_order_id', 'intent.confirmed_at',
                     'request.subtotal', 'request.delivery_amount', 'request.customer_name', 'request.customer_phone',
                     'request.delivery_address', 'request.delivery_reference', 'request.delivery_latitude', 'request.delivery_longitude', 'request.notes')
                 ->selectRaw('CASE WHEN payment.id IS NULL THEN 0 ELSE 1 END AS paid_verified')->first();
@@ -87,6 +87,8 @@ class PaymentPreparationController extends Controller
         $publicStatus = match ($intent->status) {
             'pending' => $intent->request_status !== 'payment_preparation' || ($intent->expires_at && now()->gte(CarbonImmutable::parse($intent->expires_at, 'UTC'))) ? 'review' : 'pending',
             'paid' => $intent->paid_verified && $intent->request_status === 'paid' && $intent->pos_status === 'paid'
+                && $intent->active_order_id === null && $intent->confirmed_at !== null
+                && BigDecimal::of($intent->intent_amount)->isEqualTo($intent->request_total)
                 && BigDecimal::of($intent->payment_amount)->isEqualTo($intent->request_total) ? 'paid' : 'review',
             default => 'review',
         };
@@ -148,7 +150,7 @@ class PaymentPreparationController extends Controller
         $branch = $request->attributes->get('storefrontBranch');
         try {
             $guardId = app(OnlineCheckoutGuard::class)->forRequest($request, $company, $branch);
-            $row = $this->authorizedQrQuery($company->id, $branch->id, $guardId, $request->input('idempotency_key'))
+            $row = app(\App\Services\OnlineCheckoutSettlement::class)->authorizedQrQuery($company->id, $branch->id, $guardId, $request->input('idempotency_key'))
                 ->where('intent.status', 'pending')->select('intent.id')->first();
             abort_unless($row, 404);
             $intent = DynamicQrIntent::query()->findOrFail($row->id);
@@ -176,38 +178,6 @@ class PaymentPreparationController extends Controller
 
         // Never expose bank identifiers or infer payment from a bank response alone.
         return $this->qrStatus($request);
-    }
-
-    private function authorizedQrQuery(int $companyId, int $branchId, int $guardId, string $key): Builder
-    {
-        return DB::table('online_order_requests as request')
-            ->join('online_qr_operations as operation', 'operation.online_order_request_id', '=', 'request.id')
-            ->join('orders as pos', 'pos.id', '=', 'operation.pos_order_id')
-            ->join('cash_sessions as cash', 'cash.id', '=', 'operation.cash_session_id')
-            ->join('online_system_identities as identity', 'identity.user_id', '=', 'operation.system_user_id')
-            ->join('dynamic_qr_intents as intent', 'intent.id', '=', 'operation.dynamic_qr_intent_id')
-            ->join('bank_qr_settings as setting', 'setting.id', '=', 'intent.bank_qr_setting_id')
-            ->leftJoin('payments as payment', function ($join): void {
-                $join->on('payment.id', '=', 'intent.payment_id')
-                    ->on('payment.company_id', '=', 'intent.company_id')->on('payment.branch_id', '=', 'intent.branch_id')
-                    ->on('payment.order_id', '=', 'intent.order_id')->on('payment.cash_session_id', '=', 'intent.cash_session_id')
-                    ->where('payment.status', '=', 'completed')->where('payment.method', '=', 'qr');
-            })
-            ->where('request.company_id', $companyId)->where('request.branch_id', $branchId)
-            ->where('request.idempotency_key', $key)->where('request.is_fence', false)
-            ->where('request.checkout_guard_id', $guardId)
-            ->whereIn('request.fulfillment', ['pickup', 'delivery'])
-            ->whereColumn('operation.company_id', 'request.company_id')->whereColumn('operation.branch_id', 'request.branch_id')
-            ->whereColumn('request.pos_order_id', 'operation.pos_order_id')->whereColumn('request.preparation_cash_session_id', 'operation.cash_session_id')
-            ->whereColumn('pos.company_id', 'request.company_id')->whereColumn('pos.branch_id', 'request.branch_id')
-            ->whereColumn('pos.created_by', 'operation.system_user_id')
-            ->whereColumn('cash.company_id', 'request.company_id')->whereColumn('cash.branch_id', 'request.branch_id')
-            ->whereColumn('cash.opened_by', 'operation.original_cashier_id')
-            ->whereColumn('identity.company_id', 'request.company_id')->whereColumn('identity.branch_id', 'request.branch_id')
-            ->whereColumn('intent.company_id', 'request.company_id')->whereColumn('intent.branch_id', 'request.branch_id')
-            ->whereColumn('intent.order_id', 'operation.pos_order_id')->whereColumn('intent.cash_session_id', 'operation.cash_session_id')
-            ->whereColumn('intent.user_id', 'operation.system_user_id')->whereColumn('setting.company_id', 'request.company_id')
-            ->where(fn ($query) => $query->whereNull('setting.branch_id')->orWhereColumn('setting.branch_id', 'request.branch_id'));
     }
 
     public function qr(Request $request, EmitOnlineDynamicQr $emitter): JsonResponse

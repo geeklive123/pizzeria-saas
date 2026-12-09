@@ -97,6 +97,9 @@ class CreateOnlineOrderRequestAction
                     if ($guard->capability_revoked_at !== null) {
                         throw new \DomainException('La autorización de este checkout fue revocada.');
                     }
+                    // Release only an independently verified settled operation. Historical
+                    // authorization remains attached to the request, not this active slot.
+                    app(\App\Services\OnlineCheckoutSettlement::class)->releaseVerifiedPaid($company->id, $branch->id, $guard->id);
                     // The bank obligation is retained even after local expiry or cancellation.
                     $legacyObligation = DB::table('online_qr_operations as operation')
                         ->join('online_order_requests as previous', 'previous.id', '=', 'operation.online_order_request_id')
@@ -127,11 +130,8 @@ class CreateOnlineOrderRequestAction
                                     ->whereColumn('payment.order_id', 'operation.pos_order_id'));
                         })->exists();
                     if ($legacyObligation || DB::table('dynamic_qr_intents')->where('active_checkout_guard_id', $guard->id)->exists()) {
-                        // Commit the invalidation even when rejecting this new version.
-                        // A later bank confirmation must enter reconciliation.
-                        OnlineOrderRequest::query()->where('checkout_guard_id', $guard->id)
-                            ->where('status', 'payment_preparation')->update(['status' => 'preparation_invalidated']);
-
+                        // Preserve the issued snapshot so the customer can recover
+                        // its QR and a later bank confirmation remains valid.
                         return null;
                     }
                     // Invalidate earlier unissued versions before creating the next one.

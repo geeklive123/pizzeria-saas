@@ -50,7 +50,7 @@ const saveCart = ({ invalidatePreparation = true } = {}) => {
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
     try {
         const pending = JSON.parse(localStorage.getItem(PREPARATION_KEY) ?? 'null');
-        if (invalidatePreparation && pending?.key) {
+        if (invalidatePreparation && pending?.key && !pending.paid) {
             pending.dirty = true;
             localStorage.setItem(PREPARATION_KEY, JSON.stringify(pending));
             document.querySelector('[data-checkout-form]')?.dispatchEvent(new Event('storefront:preparation-dirty'));
@@ -373,6 +373,7 @@ const initCheckout = () => {
     const readPreparation = () => { try { return JSON.parse(localStorage.getItem(preparationKey) ?? 'null'); } catch { return null; } };
     let checkoutRevision = 0;
     let externalReviewRequired = false;
+    let verifiedPaidKey = null;
     const requireCurrentPreparation = (revision, key = null) => {
         const current = readPreparation();
         if (revision !== checkoutRevision || (key && (!current || current.key !== key || current.dirty || current.paid))) {
@@ -473,13 +474,16 @@ const initCheckout = () => {
         const attempt = readPreparation();
         if (!attempt?.key || !qrCheck?.dataset.statusUrl || qrChecking || Date.now() < Number(qrCheck.dataset.retryUntil || 0)) return;
         const status = document.querySelector('[data-online-qr-status]');
+        verifiedPaidKey = null;
         qrChecking = true;
         qrCheck.disabled = true;
         try {
             const result = await preparationRequest(qrCheck.dataset.statusUrl, { idempotency_key: attempt.key });
             localBackoff = 5000;
             if (readPreparation()?.key !== attempt.key) return;
+            verifiedPaidKey = null;
             if (result.status === 'pending' && result.qr_image && result.expires_at) {
+                localStorage.setItem(preparationKey, JSON.stringify({ ...readPreparation(), paid: false, qrRequested: true }));
                 const image = document.querySelector('[data-online-qr-image]');
                 const amount = document.querySelector('[data-online-qr-amount]');
                 const detail = document.querySelector('[data-online-qr-order]');
@@ -535,9 +539,22 @@ const initCheckout = () => {
                 submit.hidden = true;
             }
             if (result.status === 'paid') {
+                if (!/^WEB-\d{6,}$/.test(result.code ?? '') || !/^\d+\.\d{2}$/.test(result.amount ?? '') || !['pickup', 'delivery'].includes(result.fulfillment)) {
+                    throw new Error('No se pudo verificar la confirmaci?n del pago.');
+                }
                 stopPolling();
-                localStorage.setItem(preparationKey, JSON.stringify({ ...readPreparation(), paid: true }));
-                if (result.code && /^\d+\.\d{2}$/.test(result.amount ?? '') && ['pickup', 'delivery'].includes(result.fulfillment)) {
+                verifiedPaidKey = attempt.key;
+                externalReviewRequired = false;
+                localStorage.setItem(preparationKey, JSON.stringify({ ...readPreparation(), paid: true, qrRequested: true, dirty: false }));
+                if (attempt.paid) {
+                    // This checkout was already confirmed on an earlier visit. Keep
+                    // the key for history, but permit a fresh commercial attempt.
+                    if (qrPanel) qrPanel.hidden = true;
+                    if (qrReopen) qrReopen.hidden = true;
+                    submit.hidden = false;
+                    return;
+                }
+                {
                     if (attempt.cartFingerprint && fingerprint() === attempt.cartFingerprint) { cart = []; saveCart({ invalidatePreparation: false }); }
                     if (form.dataset.confirmationUrl && result.order_number) {
                         try {
@@ -637,10 +654,7 @@ const initCheckout = () => {
         checkoutRevision++;
         const attempt = readPreparation();
         if (!attempt?.key) return;
-        if (attempt.paid) {
-            showError('Este pedido ya tiene un pago confirmado. Contacta al restaurante para modificarlo.');
-            return;
-        }
+        if (attempt.paid) return;
         if (attempt.qrRequested || attempt.qrExpires) {
             externalReviewRequired = true;
             if (qrCheck) qrCheck.hidden = false;
@@ -699,7 +713,7 @@ const initCheckout = () => {
     if (form.dataset.preparationEnabled === 'true' && form.dataset.demo !== 'true' && readPreparation()) {
         beginRecovery();
         const previousPreparation = readPreparation();
-        if ((previousPreparation.qrExpires || previousPreparation.qrRequested) && !previousPreparation.dirty) {
+        if (previousPreparation.paid || previousPreparation.qrExpires || previousPreparation.qrRequested) {
             qrDeadline = Date.parse(previousPreparation.qrExpires);
             openQr();
             submit.hidden = true;
@@ -707,7 +721,7 @@ const initCheckout = () => {
             if (status) status.textContent = 'Consultando el pago anterior. No realices otro pago.';
             if (qrCheck) qrCheck.hidden = false;
         }
-        ((previousPreparation.qrExpires || previousPreparation.qrRequested) && !previousPreparation.dirty ? checkQr() : previousPreparation.dirty ? (invalidatePreparation(), invalidation) : recoverPreparation(previousPreparation))
+        ((previousPreparation.paid || previousPreparation.qrExpires || previousPreparation.qrRequested) ? checkQr() : previousPreparation.dirty ? (invalidatePreparation(), invalidation) : recoverPreparation(previousPreparation))
             .catch(() => showError('No se pudo comprobar la preparación anterior. Recarga para volver a intentarlo.'))
             .finally(endRecovery);
     }
@@ -717,7 +731,7 @@ const initCheckout = () => {
         preparationRequest(form.dataset.identityRecoverUrl, {}).then(async (result) => {
             if (!result.found) return;
             if (!result.bank_review && form.dataset.preparationEnabled !== 'true') return;
-            const attempt = { key: result.idempotency_key, dirty: false };
+            const attempt = { key: result.idempotency_key, dirty: false, ...(result.bank_review ? { qrRequested: true } : {}) };
             localStorage.setItem(preparationKey, JSON.stringify(attempt));
             if (result.bank_review) {
                 externalReviewRequired = true;
@@ -809,8 +823,15 @@ const initCheckout = () => {
         try {
             await invalidation;
             requireCurrentPreparation(revision);
-            const previousPreparation = readPreparation();
-            if (externalReviewRequired || previousPreparation?.dirty || previousPreparation?.paid) {
+            let previousPreparation = readPreparation();
+            if (!externalReviewRequired && previousPreparation?.paid && previousPreparation.key === verifiedPaidKey) {
+                // The server verified this exact historical key in this page session.
+                // Removing only this local attempt leaves the authorization cookie intact.
+                localStorage.removeItem(preparationKey);
+                verifiedPaidKey = null;
+                previousPreparation = null;
+            }
+            if (externalReviewRequired || previousPreparation?.dirty || previousPreparation?.paid || previousPreparation?.qrRequested || previousPreparation?.qrExpires) {
                 throw new Error('El pedido anterior requiere revisión antes de continuar. Contacta al restaurante.');
             }
             if (form.dataset.preparationEnabled === 'true' && ((fulfillment.fulfillment === 'delivery' && ['free', 'paid'].includes(fulfillment.quote_coverage))

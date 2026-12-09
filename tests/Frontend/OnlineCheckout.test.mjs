@@ -196,6 +196,31 @@ test('recovers the earlier QR identity without browser storage and blocks a new 
     assert.equal(ui.error.hidden, false);
 });
 
+test('identity recovery preserves an issued QR across a second reload', async () => {
+    const saved = new Map();
+    const pending = { status: 'pending', qr_image: 'data:image/png;base64,AAAA', expires_at: '2099-01-01T00:00:00Z', amount: '24.00', subtotal: '24.00', delivery_amount: '0.00', fulfillment: 'pickup', items: [] };
+    const ui = setup(saved, [ok({ found: true, idempotency_key: 'previous-key', bank_review: true }), ok(pending)], true,
+        { identityRecoverUrl: '/identity', onlineQrEnabled: 'true', fakePolling: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.qrImage.src, pending.qr_image);
+    assert.equal(JSON.parse(saved.get('masa-y-mana-delivery-preparation-v1')).qrRequested, true);
+    const reload = setup(saved, [ok(pending)], true, { onlineQrEnabled: 'true', fakePolling: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(reload.calls.map((call) => call.url), ['/qr/status']);
+    assert.equal(reload.qrImage.src, pending.qr_image);
+    assert.equal(reload.submit.hidden, true);
+});
+
+test('an issued QR remains recoverable after the cart marked its local attempt dirty', async () => {
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'previous-key', qrRequested: true, dirty: true })]]);
+    const ui = setup(saved, [ok({ status: 'review' })], true, { onlineQrEnabled: 'true' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/qr/status']);
+    assert.equal(ui.qr.hidden, false);
+    assert.equal(ui.qrCheck.hidden, false);
+    assert.equal(ui.submit.hidden, true);
+});
+
 test('recovers a preparation through the authenticated identity when storage is empty', async () => {
     const saved = new Map();
     const ui = setup(saved, [ok({ found: true, idempotency_key: 'previous-key', bank_review: false }),
@@ -217,7 +242,7 @@ test('a stopped online channel recovers the existing QR without browser storage'
 
 test('a stopped online channel retains the previous QR status check after reload', async () => {
     const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', qrRequested: true })]]);
-    const ui = setup(saved, [ok({ status: 'paid' })], false, { onlineQrEnabled: 'false', preparationEnabled: 'false' });
+    const ui = setup(saved, [ok({ status: 'paid', code: 'WEB-000001', amount: '24.00', fulfillment: 'pickup' })], false, { onlineQrEnabled: 'false', preparationEnabled: 'false' });
     assert.equal(ui.qr.hidden, false);
     assert.equal(ui.qrCheck.hidden, false);
     await ui.qrCheck.click();
@@ -327,10 +352,10 @@ test('online checkout displays the generated QR and waits for bank confirmation'
     assert.equal(ui.qrImage.src, 'data:image/png;base64,AAAA');
     assert.equal(ui.qrImage.hidden, false);
     assert.match(ui.qrStatus.textContent, /Esperando confirmación bancaria/);
-    ui.responses.push(ok({ status: 'paid' }));
+    ui.responses.push(ok({ status: 'paid', code: 'WEB-000001', amount: '24.00', fulfillment: 'pickup' }));
     await ui.qrCheck.click();
     assert.equal(ui.qrStatus.textContent, 'Pago confirmado');
-    assert.equal(ui.cleared(), 0);
+    assert.equal(ui.cleared(), 1);
 });
 
 test('editing after QR preserves the issued payment and blocks a new operation', async () => {
@@ -396,16 +421,55 @@ test('a change during order creation prevents QR emission', async () => {
     assert.equal(ui.qrImage.hidden, true);
 });
 
-test('a confirmed payment remains recorded locally and prevents another submission', async () => {
-    const ui = setup(new Map(), [ok({ created: true, ready: true, subtotal: '24.00' }), ok({ ready: true }),
-        ok({ status: 'pending', qr_image: 'data:image/png;base64,AAAA', amount: '24.00', expires_at: '2099-01-01T00:00:00Z' })], true);
-    Object.assign(ui.form.dataset, { onlineQrEnabled: 'true', onlineOrderUrl: '/prepare/order', onlineQrUrl: '/prepare/qr' });
-    await ui.form.submit({ preventDefault() {} });
-    ui.responses.push(ok({ status: 'paid' })); await ui.qrCheck.click();
+test('a verified paid order permits a new commercial attempt after returning to checkout', async () => {
+    const paidKey = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: paidKey, paid: true, qrRequested: true, cartFingerprint: JSON.stringify([['variant', 2]]) })]]);
+    const ui = setup(saved, [ok({ status: 'paid', code: 'WEB-000001', order_number: '#000042', amount: '24.00', fulfillment: 'pickup' })], true,
+        { onlineQrEnabled: 'true', onlineOrderUrl: '/prepare/order', onlineQrUrl: '/prepare/qr', fakePolling: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.submit.hidden, false);
+    assert.equal(ui.cleared(), 0);
     ui.form.input();
-    assert.equal(JSON.parse(ui.saved.get('masa-y-mana-delivery-preparation-v1')).paid, true);
-    assert.match(ui.error.textContent, /pago confirmado/);
-    const count = ui.calls.length; await ui.form.submit({ preventDefault() {} }); assert.equal(ui.calls.length, count);
+    ui.responses.push(ok({ created: true, ready: true, subtotal: '24.00' }), ok({ ready: true }),
+        ok({ status: 'pending', qr_image: 'data:image/png;base64,BBBB', amount: '24.00', expires_at: '2099-01-01T00:00:00Z' }));
+    await ui.form.submit({ preventDefault() {} });
+    assert.equal(ui.calls[0].body.idempotency_key, paidKey);
+    assert.notEqual(ui.calls[1].body.idempotency_key, paidKey);
+    assert.equal(ui.calls[1].body.idempotency_key, ui.calls[2].body.idempotency_key);
+    assert.equal(ui.calls[2].body.idempotency_key, ui.calls[3].body.idempotency_key);
+    assert.equal(ui.qrImage.src, 'data:image/png;base64,BBBB');
+});
+
+test('a locally paid marker cannot authorize a new attempt when verification fails', async () => {
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'previous-key', paid: true, qrRequested: true })]]);
+    const ui = setup(saved, [new Error('offline')], true, { onlineQrEnabled: 'true' });
+    await new Promise((resolve) => setImmediate(resolve));
+    const count = ui.calls.length;
+    await ui.form.submit({ preventDefault() {} });
+    assert.equal(ui.calls.length, count);
+    assert.equal(JSON.parse(saved.get('masa-y-mana-delivery-preparation-v1')).key, 'previous-key');
+});
+
+test('a stale paid marker cannot suppress recovery and polling of a pending QR', async () => {
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'previous-key', paid: true, qrRequested: true })]]);
+    const ui = setup(saved, [ok({ status: 'pending', qr_image: 'data:image/png;base64,AAAA', expires_at: '2099-01-01T00:00:00Z', amount: '24.00', fulfillment: 'pickup', items: [] })], true,
+        { onlineQrEnabled: 'true', fakePolling: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(JSON.parse(saved.get('masa-y-mana-delivery-preparation-v1')).paid, false);
+    assert.equal(ui.qrImage.hidden, false);
+    assert.equal(ui.submit.hidden, true);
+    const count = ui.calls.length;
+    await ui.form.submit({ preventDefault() {} });
+    assert.equal(ui.calls.length, count);
+});
+
+test('a paid response without its verified summary does not unlock checkout', async () => {
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'previous-key', qrRequested: true })]]);
+    const ui = setup(saved, [ok({ status: 'paid' })], true, { onlineQrEnabled: 'true' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.notEqual(JSON.parse(saved.get('masa-y-mana-delivery-preparation-v1')).paid, true);
+    assert.equal(ui.cleared(), 0);
+    assert.match(ui.qrStatus.textContent, /no pagues otra vez/);
 });
 
 test('a change from another tab hides the QR and blocks further emission locally', async () => {
