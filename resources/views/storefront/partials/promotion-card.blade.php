@@ -1,28 +1,51 @@
-@php($variant = $promotion->productVariant)
-@php($product = $variant->product)
-@php($publicDescription = \App\Support\StorefrontCatalogPresenter::description($product->description))
-@php($orderable = (bool) $promotion->getAttribute('storefront_orderable'))
-<article class="promotion-card" data-product-card data-product-name="{{ $product->name }}" @if(config('storefront.online_configured_pizza_enabled')) data-configurable="promotion" @endif>
-    <div class="promotion-card-top">
-        <span class="promotion-saving">Oferta vigente</span>
+@php
+    $variant = $promotion->productVariant;
+    $product = $variant->product;
+    $publicDescription = \App\Support\StorefrontCatalogPresenter::description($product->description);
+    $orderable = (bool) $promotion->getAttribute('storefront_orderable');
+    $scope = $scope ?? 'promo';
+    $isConfigurablePromo = (bool) config('storefront.online_configured_pizza_enabled');
+@endphp
+<article
+    @class(['promotion-card', 'promotion-banner-card', 'promotion-theme-green' => ($index ?? 1) % 3 === 2])
+    data-product-card
+    data-product-name="{{ $product->name }}"
+    @if($isConfigurablePromo) data-configurable="promotion" @endif
+>
+    <div class="promotion-banner-copy">
         @if($promotion->ends_at)
             <span class="promotion-validity">Hasta {{ $promotion->ends_at->format('d/m/Y') }}</span>
-        @else
-            <span class="promotion-validity">Por tiempo limitado</span>
         @endif
+        <h3 class="promotion-banner-title">
+            <span>{{ $product->name }}</span>
+            <i class="promotion-spark" aria-hidden="true"></i>
+        </h3>
+        <p class="promotion-banner-desc">{{ $publicDescription ?: 'Combo promocional vigente en nuestro catálogo.' }}</p>
+
+        <div class="promotion-banner-actions">
+            <div class="promotion-price-pill">
+                <strong>Bs {{ $variant->price }}</strong>
+            </div>
+            <button class="promotion-order" type="button" data-add-product @disabled(!$orderable)>
+                @if($isConfigurablePromo)
+                    Elegir
+                @else
+                    + Añadir
+                @endif
+            </button>
+        </div>
+
+        <small class="availability-note promotion-availability {{ $orderable ? 'status-available' : 'status-unavailable' }}">
+            {{ $orderable ? 'Disponible ahora' : 'Sin disponibilidad en esta sucursal' }}
+        </small>
     </div>
-    <span class="promotion-number" aria-hidden="true">{{ str_pad((string) $index, 2, '0', STR_PAD_LEFT) }}</span>
-    @include('storefront.partials.product-image', ['product' => $product])
-    <h3>{{ $product->name }}</h3>
-    <p>{{ $publicDescription ?: 'Consulta el contenido y la disponibilidad al confirmar tu pedido.' }}</p>
-    <div class="promotion-price">
-        <small>Precio de la promoción</small>
-        <strong>{{ $variant->price }} <span>Bs.</span></strong>
+
+    <div class="promotion-banner-media">
+        @include('storefront.partials.product-image', ['product' => $product])
     </div>
-    <small class="availability-note {{ $orderable ? 'status-available' : 'status-unavailable' }}">{{ $orderable ? 'Disponible en esta sucursal' : 'Sin disponibilidad en esta sucursal' }}</small>
-    <label class="sr-only" for="promotion-{{ $promotion->ulid }}">Presentación de {{ $product->name }}</label>
-    <select class="sr-only" id="promotion-{{ $promotion->ulid }}" data-variant-select tabindex="-1" aria-hidden="true">
+
+    <label class="sr-only" for="promotion-{{ $scope }}-{{ $promotion->ulid }}">Presentación de {{ $product->name }}</label>
+    <select class="sr-only" id="promotion-{{ $scope }}-{{ $promotion->ulid }}" data-variant-select tabindex="-1" aria-hidden="true">
         <option value="{{ $variant->ulid }}" data-name="{{ $variant->name }}" data-price="{{ $variant->price }}" selected>{{ $variant->name }}</option>
     </select>
-    <button class="promotion-order" type="button" data-add-product @disabled(!$orderable)>Agregar promoción <span aria-hidden="true">+</span></button>
 </article>

@@ -1,124 +1,395 @@
 @extends('layouts.storefront')
 
+@php
+    $catalogSnapshot = app(\App\Services\StorefrontCatalogService::class)->catalog($company, $branch);
+    $catalogCategories = $catalogSnapshot['categories'];
+    $catalogAvailability = $variantAvailability ?? $catalogSnapshot['variantAvailability'];
+    $allPromotions = app(\App\Services\StorefrontPromotionCatalogService::class)->activeFor($company, $branch);
+    view()->share('storefrontHeaderCategories', $catalogCategories);
+
+    $firstCategory = $catalogCategories->first();
+    $secondCategory = $catalogCategories->skip(1)->first();
+    $firstCatalogSlug = $firstCategory
+        ? \Illuminate\Support\Str::slug($firstCategory->name)
+        : ($allPromotions->isNotEmpty() ? 'promociones' : 'inicio');
+
+    $heroPizzaWithPhoto = $catalogCategories
+        ->flatMap(fn ($category) => $category->products)
+        ->first(fn ($product) => filled($product->image_path));
+    $firstPromo = $featuredPromotions->first();
+    $firstPromoProduct = $firstPromo?->productVariant?->product;
+    $promoPhotoProduct = $allPromotions->map(fn ($promo) => $promo->productVariant?->product)->filter()->first();
+
+    // Component prepared to render dynamic admin banners (image or video) without rebuilding the UI.
+    $heroBanners = $banners ?? array_values(array_filter([
+        [
+            'media_type' => 'image',
+            'media_url' => $heroPizzaWithPhoto ? $heroPizzaWithPhoto->image_url : null,
+            'poster_url' => null,
+            'media_alt' => $heroPizzaWithPhoto?->name ?? 'Pizza artesanal recién horneada',
+            'badge' => $firstCategory?->name ?? 'Pizzería artesanal',
+            'title' => 'Sabor artesanal en cada porción',
+            'subtitle' => 'Ingredientes frescos, masa madre de fermentación lenta y combinaciones horneadas al momento.',
+            'cta_label' => 'Comenzar pedido',
+            'cta_href' => route('storefront.home').'#'.$firstCatalogSlug,
+            'cta_slug' => $firstCatalogSlug,
+            'theme' => 'pizza',
+        ],
+        $firstPromo ? [
+            'media_type' => 'image',
+            'media_url' => filled($firstPromoProduct?->image_path) ? $firstPromoProduct->image_url : null,
+            'poster_url' => null,
+            'media_alt' => $firstPromoProduct?->name ?? 'Promoción vigente',
+            'badge' => 'Promociones vigentes',
+            'title' => $firstPromoProduct->name,
+            'subtitle' => (\App\Support\StorefrontCatalogPresenter::description($firstPromoProduct->description) ?: 'Propuesta vigente en sucursal').' · Bs '.$firstPromo->productVariant->price,
+            'cta_label' => 'Comenzar pedido',
+            'cta_href' => route('storefront.home').'#promociones',
+            'cta_slug' => 'promociones',
+            'theme' => 'promo',
+        ] : null,
+        $secondCategory ? [
+            'media_type' => 'image',
+            'media_url' => $secondCategory->products->first(fn ($product) => filled($product->image_path))?->image_url,
+            'poster_url' => null,
+            'media_alt' => $secondCategory->name,
+            'badge' => $secondCategory->name,
+            'title' => 'Recetas clásicas con sello propio',
+            'subtitle' => 'Elige el tamaño ideal y completa tu pedido online con precios reales del catálogo.',
+            'cta_label' => 'Comenzar pedido',
+            'cta_href' => route('storefront.home').'#'.\Illuminate\Support\Str::slug($secondCategory->name),
+            'cta_slug' => \Illuminate\Support\Str::slug($secondCategory->name),
+            'theme' => 'classic',
+        ] : null,
+    ]));
+@endphp
+
 @section('title', 'Pizzería artesanal')
 @section('page', 'home')
 
 @section('content')
-<section class="hero">
-    <div class="shell hero-grid">
-        <div class="hero-copy">
-            <span class="eyebrow">Pizzería artesanal desde el origen</span>
-            <h1>Masa con <em>alma</em>,<br>maña en el <span>fuego.</span></h1>
-            <p>Respetamos el tiempo que la prisa arruina. Nuestra masa madre y el fuego del horno dan forma a pizzas ligeras, honestas y hechas para compartir.</p>
-            <div class="hero-actions">
-                <a class="button button-accent" href="{{ route('storefront.menu') }}">Explorar la carta</a>
-                <button class="button button-ghost" type="button" data-cart-open>Ver mi pedido</button>
-            </div>
-            <div class="hero-facts" aria-label="Características de la masa">
-                <div><strong>48h</strong><span>Fermentación lenta</span></div>
-                <div><strong>450°C</strong><span>Fuego intenso</span></div>
-                <div><strong>100%</strong><span>Proceso artesanal</span></div>
-            </div>
-        </div>
-        <div class="hero-art" aria-label="Pizza artesanal recién horneada">
-            <div class="fire-glow"></div>
-            <div class="pizza-stage">
-                <div class="pizza-visual"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-            </div>
-            <div class="hero-note"><i></i><div><strong>Masa madre viva</strong><small>Tiempo, temperatura y manos expertas</small></div></div>
-        </div>
-    </div>
-</section>
+<div class="storefront-catalog-root" data-storefront-catalog-root>
+    <div class="storefront-home-panel" data-home-panel data-catalog-panel="inicio">
+        {{-- A. Banner principal --}}
+        <section class="hero-carousel-section" aria-label="Destacados principales">
+            <div class="hero-carousel" data-hero-carousel data-autoplay-ms="6000">
+                <div class="hero-carousel-track" data-carousel-track>
+                    @foreach($heroBanners as $bannerIndex => $banner)
+                        <article
+                            @class(['hero-slide', 'is-active' => $bannerIndex === 0])
+                            data-carousel-slide="{{ $bannerIndex }}"
+                            @if($bannerIndex !== 0) aria-hidden="true" @endif
+                        >
+                            <div class="shell hero-slide-inner">
+                                <div class="hero-slide-copy">
+                                    <span class="hero-ribbon">{{ $banner['badge'] }}</span>
+                                    @if($bannerIndex === 0)
+                                        <h1>{{ $banner['title'] }}</h1>
+                                    @else
+                                        <h2 class="hero-slide-heading">{{ $banner['title'] }}</h2>
+                                    @endif
+                                    <p>{{ $banner['subtitle'] }}</p>
+                                    <a class="hero-cta-btn" href="{{ $banner['cta_href'] }}" @if(!empty($banner['cta_slug'])) data-category-link="{{ $banner['cta_slug'] }}" @endif>
+                                        <span>{{ $banner['cta_label'] }}</span>
+                                        <span aria-hidden="true">→</span>
+                                    </a>
+                                </div>
 
-<section class="section pillars" id="experiencia">
-    <div class="shell">
-        <div class="section-heading centered">
-            <span class="eyebrow">Nuestros tres pilares</span>
-            <h2>El secreto de <em>Masa & Maña</em></h2>
-            <p>No creemos en atajos. El sabor de una pizza auténtica nace del tiempo, los ingredientes y el dominio del fuego.</p>
-        </div>
-        <div class="pillar-grid">
-            <article><span class="pillar-number">01</span><i>◷</i><h3>La masa</h3><p>Fermentación lenta para desarrollar sabor, ligereza y una textura con carácter.</p></article>
-            <article class="featured"><span class="pillar-number">02</span><i>♨</i><h3>El horno</h3><p>Fuego vivo y temperatura intensa para lograr bordes aireados y un horneado preciso.</p></article>
-            <article><span class="pillar-number">03</span><i>✦</i><h3>Los ingredientes</h3><p>Combinaciones cuidadas que respetan el producto y dejan hablar a cada sabor.</p></article>
-        </div>
-    </div>
-</section>
+                                <div class="hero-slide-media">
+                                    @if(($banner['media_type'] ?? 'image') === 'video' && !empty($banner['media_url']))
+                                        <video
+                                            class="hero-media-asset"
+                                            src="{{ $banner['media_url'] }}"
+                                            @if(!empty($banner['poster_url'])) poster="{{ $banner['poster_url'] }}" @endif
+                                            muted
+                                            loop
+                                            playsinline
+                                            preload="metadata"
+                                            data-carousel-video
+                                        ></video>
+                                    @elseif(!empty($banner['media_url']))
+                                        <img
+                                            class="hero-media-asset"
+                                            src="{{ $banner['media_url'] }}"
+                                            alt="{{ $banner['media_alt'] ?? $banner['title'] }}"
+                                            @if($bannerIndex > 0) loading="lazy" @endif
+                                            data-fallback-src="{{ asset('images/product-placeholder.svg') }}"
+                                            onerror="this.onerror=null;this.src=this.dataset.fallbackSrc"
+                                        >
+                                    @else
+                                        <div class="hero-artisan-platter" aria-hidden="true">
+                                            <div class="platter-board">
+                                                <div class="platter-pizza">
+                                                    <span class="topping-pep p1"></span>
+                                                    <span class="topping-pep p2"></span>
+                                                    <span class="topping-pep p3"></span>
+                                                    <span class="topping-pep p4"></span>
+                                                    <span class="topping-pep p5"></span>
+                                                    <span class="topping-pep p6"></span>
+                                                    <span class="topping-pep p7"></span>
+                                                    <span class="topping-basil b1"></span>
+                                                    <span class="topping-basil b2"></span>
+                                                    <span class="topping-basil b3"></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
 
-<section class="section featured-menu">
-    <div class="shell">
-        <div class="section-heading split">
-            <div><span class="eyebrow">Menú artesanal</span><h2>Nuestras pizzas con <em>maña</em></h2></div>
-            <a class="arrow-link" href="{{ route('storefront.menu') }}">Ver carta completa →</a>
-        </div>
+                @if(count($heroBanners) > 1)
+                    <button class="hero-carousel-arrow prev" type="button" data-carousel-prev aria-label="Banner anterior">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <button class="hero-carousel-arrow next" type="button" data-carousel-next aria-label="Siguiente banner">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                    <div class="hero-carousel-dots" role="tablist" aria-label="Seleccionar banner">
+                        @foreach($heroBanners as $dotIndex => $banner)
+                            <button
+                                type="button"
+                                @class(['hero-carousel-dot', 'is-active' => $dotIndex === 0])
+                                data-carousel-dot="{{ $dotIndex }}"
+                                aria-label="Ir al banner {{ $dotIndex + 1 }}"
+                                aria-selected="{{ $dotIndex === 0 ? 'true' : 'false' }}"
+                            ></button>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </section>
 
-        @if($featuredProducts->isEmpty())
-            <div class="catalog-empty"><strong>La carta estará disponible muy pronto.</strong><p>El catálogo activo de esta tienda todavía no contiene pizzas.</p></div>
-        @else
-            <div class="home-product-grid">
-                @foreach($featuredProducts as $product)
-                    @php($defaultVariant = $product->variants->first(fn ($variant) => $variantAvailability->get($variant->ulid)?->status !== \App\Enums\MenuAvailabilityStatus::Unavailable))
-                    @php($publicDescription = \App\Support\StorefrontCatalogPresenter::description($product->description))
-                    <article class="home-product-card" data-product-card data-product-name="{{ $product->name }}">
-                        <div class="product-art">@include('storefront.partials.product-image', ['product' => $product])<small>{{ $product->category?->name }}</small></div>
-                        <div class="home-product-content">
-                            <h3>{{ $product->name }}</h3>
-                            <p>{{ $publicDescription ?: 'Preparada al horno con nuestra masa madre artesanal.' }}</p>
-                            <label class="sr-only" for="home-variant-{{ $product->ulid }}">Tamaño</label>
-                            <select id="home-variant-{{ $product->ulid }}" class="variant-select" data-variant-select>
-                                @foreach($product->variants as $variant)
-                                    @php($availability = $variantAvailability->get($variant->ulid))
-                                    <option value="{{ $variant->ulid }}" data-name="{{ $variant->name }}" data-price="{{ $variant->price }}" data-status="{{ $availability?->status->value ?? 'untracked' }}" data-status-label="{{ $availability?->status->label() ?? 'Disponibilidad por confirmar' }}" @selected($defaultVariant?->is($variant)) @disabled($availability?->status === \App\Enums\MenuAvailabilityStatus::Unavailable)>
-                                        {{ $variant->name }} · {{ $variant->price }} Bs. · {{ $availability?->status->label() ?? 'Por confirmar' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @if($defaultVariant)
-                                @php($defaultAvailability = $variantAvailability->get($defaultVariant->ulid))
-                                <small class="availability-note status-{{ $defaultAvailability?->status->value ?? 'untracked' }}" data-selected-availability>{{ $defaultAvailability?->status->label() ?? 'Disponibilidad por confirmar' }}</small>
-                            @else
-                                <small class="availability-note status-unavailable">Sin disponibilidad en esta sucursal</small>
-                            @endif
-                            <button class="add-button" type="button" data-add-product @disabled(!$defaultVariant)>Agregar al pedido <span>+</span></button>
+        {{-- B. Promociones destacadas --}}
+        <section class="commercial-section" aria-labelledby="home-promotions-heading">
+            <div class="shell">
+                <div class="commercial-section-head">
+                    <h2 id="home-promotions-heading">Promociones destacadas</h2>
+                    <a class="section-more-link" href="{{ route('storefront.home') }}#promociones" data-category-link="promociones">
+                        Ver todas las promociones <span aria-hidden="true">→</span>
+                    </a>
+                </div>
+
+                @if($featuredPromotions->isEmpty())
+                    <div class="promotions-empty compact">
+                        <strong>No hay promociones vigentes ahora.</strong>
+                        <p>Explora las categorías activas de nuestra carta artesanal.</p>
+                    </div>
+                @else
+                    <div class="promotion-grid">
+                        @foreach($featuredPromotions as $promotion)
+                            @include('storefront.partials.promotion-card', [
+                                'promotion' => $promotion,
+                                'index' => $loop->iteration,
+                                'scope' => 'featured',
+                            ])
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </section>
+
+        {{-- C. Explora nuestras categorías --}}
+        <section class="commercial-section" aria-labelledby="home-categories-heading">
+            <div class="shell">
+                <div class="commercial-section-head">
+                    <h2 id="home-categories-heading">Explora nuestras categorías</h2>
+                </div>
+
+                <div class="explore-categories-grid">
+                    <a class="explore-category-card is-promo" href="{{ route('storefront.home') }}#promociones" data-category-link="promociones">
+                        <div class="explore-category-copy">
+                            <svg class="explore-category-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/>
+                                <circle cx="7.5" cy="7.5" r="1.3"/>
+                            </svg>
+                            <strong>Promociones</strong>
                         </div>
-                    </article>
-                @endforeach
-            </div>
-        @endif
-    </div>
-</section>
+                        <div class="explore-category-thumb">
+                            @if($promoPhotoProduct && filled($promoPhotoProduct->image_path))
+                                @include('storefront.partials.product-image', ['product' => $promoPhotoProduct])
+                            @else
+                                <span class="category-art-badge art-pizza" aria-hidden="true"></span>
+                            @endif
+                        </div>
+                    </a>
 
-<section class="section promotions-preview" id="promociones">
-    <div class="shell">
-        <div class="section-heading centered">
-            <span class="eyebrow">Ofertas y combos especiales</span>
-            <h2>Promociones <em>al horno</em></h2>
-            <p>Propuestas vigentes publicadas por el restaurante, con sus precios reales.</p>
+                    @foreach($catalogCategories as $category)
+                        @php
+                            $categorySlug = \Illuminate\Support\Str::slug($category->name);
+                            $representativeProduct = $category->products->first(fn ($product) => filled($product->image_path)) ?? $category->products->first();
+                            $lowerCategory = \Illuminate\Support\Str::lower($category->name);
+                            $isAlcohol = \Illuminate\Support\Str::contains($lowerCategory, ['alcoh', 'cerveza', 'vino']);
+                            $isJuice = \Illuminate\Support\Str::contains($lowerCategory, ['jugo', 'natural']);
+                            $isDrink = $isAlcohol || $isJuice || \Illuminate\Support\Str::contains($lowerCategory, ['gaseosa', 'bebida', 'refresco']);
+                        @endphp
+                        <a class="explore-category-card" href="{{ route('storefront.home') }}#{{ $categorySlug }}" data-category-link="{{ $categorySlug }}">
+                            <div class="explore-category-copy">
+                                @if($isAlcohol)
+                                    <svg class="explore-category-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M8 22h8M12 15v7M7 3h10l-1 7a4 4 0 0 1-8 0L7 3Z"/>
+                                    </svg>
+                                @elseif($isDrink)
+                                    <svg class="explore-category-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M7 8h10l-1.2 12.2a1.8 1.8 0 0 1-1.8 1.6H10a1.8 1.8 0 0 1-1.8-1.6L7 8Z"/>
+                                        <path d="M6 8h12M12 8V4l3-1"/>
+                                    </svg>
+                                @else
+                                    <svg class="explore-category-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M12 3c4.2 0 7.9 1.6 10 4L12 21 2 7c2.1-2.4 5.8-4 10-4Z"/>
+                                        <circle cx="11" cy="10" r="1.2"/><circle cx="14" cy="13" r="1.1"/>
+                                    </svg>
+                                @endif
+                                <strong>{{ $category->name }}</strong>
+                            </div>
+                            <div class="explore-category-thumb">
+                                @if($representativeProduct && filled($representativeProduct->image_path))
+                                    @include('storefront.partials.product-image', ['product' => $representativeProduct])
+                                @else
+                                    <span @class([
+                                        'category-art-badge',
+                                        'art-beer' => $isAlcohol,
+                                        'art-juice' => !$isAlcohol && $isJuice,
+                                        'art-soda' => !$isAlcohol && !$isJuice && $isDrink,
+                                        'art-pizza' => !$isDrink,
+                                    ]) aria-hidden="true"></span>
+                                @endif
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+
+        {{-- D. Productos destacados --}}
+        <section class="commercial-section commercial-section-last" aria-labelledby="home-featured-heading">
+            <div class="shell">
+                <div class="commercial-section-head">
+                    <h2 id="home-featured-heading">Productos destacados de {{ $company->name }}</h2>
+                    <a class="section-more-link" href="{{ route('storefront.menu') }}">
+                        Ver menú completo <span aria-hidden="true">→</span>
+                    </a>
+                </div>
+
+                @if($featuredProducts->isEmpty())
+                    <div class="catalog-empty">
+                        <strong>La carta estará disponible muy pronto.</strong>
+                        <p>El catálogo activo de esta tienda todavía no contiene productos destacados.</p>
+                    </div>
+                @else
+                    <div class="commercial-products-grid">
+                        @foreach($featuredProducts as $product)
+                            @include('storefront.partials.catalog-product-card', [
+                                'product' => $product,
+                                'variantAvailability' => $catalogAvailability,
+                                'scope' => 'featured',
+                            ])
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </section>
+    </div>
+
+    {{-- Vista dedicada por categoría: Promociones --}}
+    <section class="category-catalog-view" data-catalog-panel="promociones" hidden aria-labelledby="panel-title-promociones">
+        <div class="shell">
+            <header class="category-view-header">
+                <a class="category-back-link" href="{{ route('storefront.home') }}#inicio" data-category-link="inicio">← Volver a Inicio</a>
+                <div class="category-view-title-row">
+                    <h2 id="panel-title-promociones">Promociones</h2>
+                    <span>{{ $allPromotions->count() }} {{ $allPromotions->count() === 1 ? 'promoción activa' : 'promociones activas' }}</span>
+                </div>
+            </header>
+
+            @if(!empty($promotionsBannerUrl))
+                <div class="category-view-banner">
+                    <img src="{{ $promotionsBannerUrl }}" alt="Promociones {{ $company->name }}" loading="lazy">
+                </div>
+            @endif
+
+            @if($allPromotions->isEmpty())
+                <div class="promotions-empty compact">
+                    <strong>No hay promociones vigentes en este momento.</strong>
+                    <p>Explora cualquiera de las categorías del menú superior para armar tu pedido.</p>
+                </div>
+            @else
+                <div class="promotion-grid">
+                    @foreach($allPromotions as $promotion)
+                        @include('storefront.partials.promotion-card', [
+                            'promotion' => $promotion,
+                            'index' => $loop->iteration,
+                            'scope' => 'panel',
+                        ])
+                    @endforeach
+                </div>
+            @endif
         </div>
+    </section>
 
-        @if($featuredPromotions->isEmpty())
-            <div class="promotions-empty compact">
-                <span aria-hidden="true">✦</span>
-                <strong>No hay promociones vigentes ahora.</strong>
-                <p>Mientras tanto, descubre todas las opciones de nuestra carta artesanal.</p>
-                <a class="button button-primary" href="{{ route('storefront.menu') }}">Ver el menú</a>
-            </div>
-        @else
-            <div class="promotion-grid">
-                @foreach($featuredPromotions as $promotion)
-                    @include('storefront.partials.promotion-card', ['promotion' => $promotion, 'index' => $loop->iteration])
-                @endforeach
-            </div>
-            <div class="promotions-more"><a class="arrow-link" href="{{ route('storefront.promotions') }}">Ver todas las promociones →</a></div>
-        @endif
-    </div>
-</section>
+    {{-- Vistas dedicadas por cada categoría real del catálogo --}}
+    @foreach($catalogCategories as $category)
+        @php
+            $categorySlug = \Illuminate\Support\Str::slug($category->name);
+            $publicCategoryDescription = \App\Support\StorefrontCatalogPresenter::description($category->description);
+        @endphp
+        <section class="category-catalog-view" data-catalog-panel="{{ $categorySlug }}" hidden aria-labelledby="panel-title-{{ $categorySlug }}">
+            <div class="shell">
+                <header class="category-view-header">
+                    <a class="category-back-link" href="{{ route('storefront.home') }}#inicio" data-category-link="inicio">← Volver a Inicio</a>
+                    <div class="category-view-title-row">
+                        <div>
+                            <h2 id="panel-title-{{ $categorySlug }}">{{ $category->name }}</h2>
+                            @if($publicCategoryDescription)
+                                <p>{{ $publicCategoryDescription }}</p>
+                            @endif
+                        </div>
+                        <span>{{ $category->products->count() }} {{ $category->products->count() === 1 ? 'producto' : 'productos' }}</span>
+                    </div>
+                </header>
 
-<section class="section order-options">
-    <div class="shell option-grid">
-        <div class="option-copy"><span class="eyebrow">Tu pizza, a tu manera</span><h2>Del horno a tu mesa</h2><p>@if($demoMode)Arma un pedido de demostración con el catálogo y la disponibilidad vigente, sin enviarlo al restaurante.@else Arma tu pedido con los precios vigentes del catálogo y envíalo al WhatsApp oficial para confirmar disponibilidad.@endif</p><a class="button button-primary" href="{{ route('storefront.menu') }}">Comenzar pedido</a></div>
-        <article><i>⌂</i><h3>Recojo en local</h3><p>Selecciona tus productos y coordina por WhatsApp cuándo pasar por {{ $branch->name }}.</p>@if($branch->address)<small>{{ $branch->address }}</small>@endif</article>
-        <article><i>⌁</i><h3>Delivery</h3><p>Comparte tu dirección al finalizar. La cobertura y el costo se confirman directamente con el restaurante.</p><small>Sin reglas ni cargos automáticos</small></article>
+                @if(!empty($category->banner_url))
+                    <div class="category-view-banner">
+                        <img src="{{ $category->banner_url }}" alt="{{ $category->name }}" loading="lazy">
+                    </div>
+                @endif
+
+                <div class="commercial-products-grid">
+                    @foreach($category->products as $product)
+                        @include('storefront.partials.catalog-product-card', [
+                            'product' => $product,
+                            'variantAvailability' => $catalogAvailability,
+                            'scope' => 'cat_'.$category->ulid,
+                        ])
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endforeach
+</div>
+
+{{-- E. Botón flotante Comenzar pedido (adaptado al carrito cuando existen productos) --}}
+<div class="floating-cta-bar" data-floating-cta>
+    <a class="floating-start-btn" href="{{ route('storefront.home') }}#{{ $firstCatalogSlug }}" data-start-order data-category-link="{{ $firstCatalogSlug }}">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="20" r="1.6"/>
+            <circle cx="17" cy="20" r="1.6"/>
+            <path d="M3 4h2.4l2.2 10.4a1.6 1.6 0 0 0 1.6 1.3h7.9a1.6 1.6 0 0 0 1.5-1.1L21 7H6.2"/>
+        </svg>
+        <span>Comenzar pedido</span>
+    </a>
+
+    <div class="floating-cart" data-floating-cart hidden>
+        <button type="button" data-cart-open>
+            <span class="floating-cart-summary">
+                <b class="js-cart-count">0</b>
+                <span>Ver mi pedido</span>
+            </span>
+            <strong>Bs <span class="js-cart-total">0</span></strong>
+            <em>Pedir →</em>
+        </button>
     </div>
-</section>
+</div>
 @endsection
