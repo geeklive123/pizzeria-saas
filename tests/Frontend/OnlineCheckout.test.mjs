@@ -28,13 +28,18 @@ function setup(saved = new Map(), initialResponses = [], preparation = false, op
     const form = { action: '/store', dataset: { demo: 'false', resolveUrl: '/resolve' }, addEventListener(event, fn) { this[event] = fn; }, reportValidity: () => true };
     if (preparation) Object.assign(form.dataset, { preparationEnabled: 'true', preparationUrl: '/prepare', preparationResolveUrl: '/prepare/resolve', preparationCancelUrl: '/prepare/cancel' });
     Object.assign(form.dataset, options);
+    const restoredFields = Object.fromEntries(['customer_name', 'customer_phone', 'address', 'reference', 'notes'].map((name) => [name, { value: '' }]));
+    const restoredMode = { checked: false }, restoredDelivery = { hidden: true };
+    form.elements = { namedItem: (name) => restoredFields[name] };
+    form.querySelector = (selector) => selector === '[data-delivery-fields]' ? restoredDelivery : selector.includes('fulfillment') ? restoredMode : null;
     const submit = { disabled: false, textContent: '', dataset: {}, addEventListener() {} };
     const error = { hidden: true, textContent: '' };
     const confirmation = { hidden: true, textContent: '' };
     const qr = { hidden: true }, qrStatus = { textContent: '' }, qrImage = { hidden: true, src: '' }, qrCheck = { hidden: true, dataset: { statusUrl: '/qr/status' }, addEventListener(event, fn) { this[event] = fn; } };
+    const restoredAmount = { textContent: '' }, restoredDetail = { textContent: '' }, restoredShipping = { textContent: '' }, restoredTotal = { textContent: '' };
     const success = { hidden: true, focus() {} }, grid = { hidden: false }, order = {}, amount = {}, mode = {}, download = { hidden: true }, remaining = {};
     const close = { addEventListener(event, fn) { this[event] = fn; }, focus() {} }, reopen = { hidden: true, addEventListener(event, fn) { this[event] = fn; }, focus() {} };
-    const elements = { '[data-checkout-form]': form, '[data-submit-order]': submit, '[data-form-errors]': error, '[data-demo-confirmation]': confirmation, '[data-online-qr]': qr, '[data-online-qr-status]': qrStatus, '[data-online-qr-image]': qrImage, '[data-online-qr-check]': qrCheck, '[data-online-qr-close]': close, '[data-online-qr-reopen]': reopen, '[data-payment-success]': success, '.checkout-grid': grid, '[data-payment-order]': order, '[data-payment-amount]': amount, '[data-payment-fulfillment]': mode, '[data-online-qr-download]': download, '[data-online-qr-time]': remaining, 'meta[name="csrf-token"]': { content: 'csrf' } };
+    const elements = { '[data-online-qr-amount]': restoredAmount, '[data-online-qr-order]': restoredDetail, '[data-delivery-summary]': restoredShipping, '[data-order-summary]': restoredTotal, '[data-checkout-form]': form, '[data-submit-order]': submit, '[data-form-errors]': error, '[data-demo-confirmation]': confirmation, '[data-online-qr]': qr, '[data-online-qr-status]': qrStatus, '[data-online-qr-image]': qrImage, '[data-online-qr-check]': qrCheck, '[data-online-qr-close]': close, '[data-online-qr-reopen]': reopen, '[data-payment-success]': success, '.checkout-grid': grid, '[data-payment-order]': order, '[data-payment-amount]': amount, '[data-payment-fulfillment]': mode, '[data-online-qr-download]': download, '[data-online-qr-time]': remaining, 'meta[name="csrf-token"]': { content: 'csrf' } };
     const responses = [...initialResponses], calls = [];
     let notifyFirstCall;
     const firstCall = new Promise((resolve) => { notifyFirstCall = resolve; });
@@ -56,7 +61,7 @@ function setup(saved = new Map(), initialResponses = [], preparation = false, op
         fetch: async (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); notifyFirstCall(); const response = responses.shift(); if (response instanceof Error) throw response; return response; },
     };
     runInNewContext(`${checkout}\ninitCheckout();`, context);
-    return { form, submit, error, confirmation, qr, qrStatus, qrImage, qrCheck, close, reopen, success, grid, order, amount, mode, download, remaining, poll: () => poll(), saved, responses, calls, firstCall, context, windowEvents, session, navigations, cleared: () => cleared };
+    return { restoredFields, restoredMode, restoredDelivery, restoredAmount, restoredDetail, restoredShipping, restoredTotal, form, submit, error, confirmation, qr, qrStatus, qrImage, qrCheck, close, reopen, success, grid, order, amount, mode, download, remaining, poll: () => poll(), saved, responses, calls, firstCall, context, windowEvents, session, navigations, cleared: () => cleared };
 }
 
 test('paid POS order closes the QR and redirects without exposing its key in the URL', async () => {
@@ -138,7 +143,7 @@ test('automatic status polling confirms the matching order and clears its cart o
     Object.assign(ui.form.dataset, { onlineQrEnabled: 'true', onlineOrderUrl: '/prepare/order', onlineQrUrl: '/prepare/qr' });
     await ui.form.submit({ preventDefault() {} });
     assert.equal(ui.qr.hidden, false); assert.equal(ui.submit.hidden, true); assert.equal(ui.download.hidden, false);
-    assert.match(ui.remaining.textContent, /Válido durante/);
+    assert.match(ui.remaining.textContent, /Vigente:/);
     ui.responses.push(ok({ status: 'pending' })); await ui.poll();
     assert.equal(ui.qrCheck.hidden, true); assert.equal(ui.cleared(), 0);
     ui.responses.push(ok({ status: 'paid', code: 'WEB-000001', order_number: '#000042', amount: '24.00', fulfillment: 'delivery' }));
@@ -187,7 +192,7 @@ test('recovers the earlier QR identity without browser storage and blocks a new 
     assert.equal(ui.qrCheck.hidden, false);
     assert.equal(ui.qrImage.hidden, true);
     await ui.form.submit({ preventDefault() {} });
-    assert.deepEqual(ui.calls.map((call) => call.url), ['/identity']);
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/identity', '/qr/status']);
     assert.equal(ui.error.hidden, false);
 });
 
@@ -328,7 +333,7 @@ test('online checkout displays the generated QR and waits for bank confirmation'
     assert.equal(ui.cleared(), 0);
 });
 
-test('editing after QR hides it immediately and blocks a new operation while cancellation is uncertain', async () => {
+test('editing after QR preserves the issued payment and blocks a new operation', async () => {
     const ui = setup(new Map(), [ok({ created: true, ready: true, subtotal: '24.00' }), ok({ ready: true }),
         ok({ status: 'pending', qr_image: 'data:image/png;base64,AAAA', amount: '24.00', expires_at: '2099-01-01T00:00:00Z' })], true);
     Object.assign(ui.form.dataset, { onlineQrEnabled: 'true', onlineOrderUrl: '/prepare/order', onlineQrUrl: '/prepare/qr' });
@@ -336,13 +341,14 @@ test('editing after QR hides it immediately and blocks a new operation while can
     assert.equal(ui.qrImage.hidden, false);
     ui.responses.push(ok({ created: true, ready: true, subtotal: '24.00' }), { ok: false, status: 409, json: async () => ({ message: 'requires review' }) });
     ui.form['storefront:location-changed']();
-    assert.equal(ui.qrImage.hidden, true);
-    assert.match(ui.qrStatus.textContent, /puede seguir vigente/);
+    assert.equal(ui.qrImage.hidden, false);
+    assert.match(ui.error.textContent, /puede seguir vigente/);
     await new Promise((resolve) => setImmediate(resolve));
     const count = ui.calls.length;
     await ui.form.submit({ preventDefault() {} });
     assert.equal(ui.calls.length, count);
-    assert.equal(JSON.parse(ui.saved.get('masa-y-mana-delivery-preparation-v1')).dirty, true);
+    assert.notEqual(JSON.parse(ui.saved.get('masa-y-mana-delivery-preparation-v1')).dirty, true);
+    assert.equal(ui.calls.filter((call) => call.url === '/prepare/cancel').length, 0);
 });
 
 test('a late QR response after a location change is never displayed', async () => {
@@ -357,7 +363,8 @@ test('a late QR response after a location change is never displayed', async () =
     finishQr(ok({ status: 'pending', qr_image: 'data:image/png;base64,AAAA', amount: '24.00', expires_at: '2099-01-01T00:00:00Z' }));
     await submit;
     assert.equal(ui.qrImage.hidden, true);
-    assert.equal(JSON.parse(ui.saved.get('masa-y-mana-delivery-preparation-v1')).dirty, true);
+    assert.notEqual(JSON.parse(ui.saved.get('masa-y-mana-delivery-preparation-v1')).dirty, true);
+    assert.equal(ui.calls.filter((call) => call.url === '/prepare/cancel').length, 0);
     assert.equal(ui.calls.filter((call) => call.url === '/prepare/qr').length, 1);
 });
 
@@ -529,4 +536,38 @@ test('a recovered older request does not clear a changed cart', async () => {
     assert.equal(ui.calls.length, 2);
     assert.equal(ui.cleared(), 0);
     assert.match(ui.confirmation.textContent, /WEB-000003/);
+});
+
+
+test('reload restores the existing QR and amount without generating again', async () => {
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'previous-key', qrRequested: true })]]);
+    const ui = setup(saved, [ok({ status: 'pending', qr_image: 'data:image/png;base64,AAAA', amount: '50.00', subtotal: '40.00', delivery_amount: '10.00', fulfillment: 'delivery', customer_name: 'Cliente', customer_phone: '70000000', delivery_address: 'Calle', delivery_reference: 'Puerta', order_number: '#000042', expires_at: '2099-01-01T00:00:00Z', items: [] })], true, { fakePolling: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.qrImage.src, 'data:image/png;base64,AAAA');
+    assert.equal(ui.qrImage.hidden, false);
+    assert.equal(ui.download.hidden, false);
+    assert.equal(ui.download.href, 'data:image/png;base64,AAAA');
+    assert.equal(ui.restoredAmount.textContent, 'Bs 50.00');
+    assert.equal(ui.restoredShipping.textContent, 'Bs 10.00');
+    assert.equal(ui.restoredTotal.textContent, 'Bs 50.00');
+    assert.equal(ui.restoredFields.customer_name.value, 'Cliente');
+    assert.equal(ui.restoredFields.customer_phone.value, '70000000');
+    assert.equal(ui.restoredFields.address.value, 'Calle');
+    assert.equal(ui.restoredFields.reference.value, 'Puerta');
+    assert.equal(ui.restoredMode.checked, true);
+    assert.equal(ui.restoredDelivery.hidden, false);
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/qr/status']);
+});
+
+
+test('rate-limited status stops polling and respects Retry-After', async () => {
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'previous-key', qrRequested: true, qrExpires: '2099-01-01T00:00:00Z' })]]);
+    const limited = { ok: false, status: 429, headers: { get: () => '1' }, json: async () => ({ message: 'Too Many Attempts' }) };
+    const ui = setup(saved, [limited], true, { fakePolling: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.qrCheck.disabled, true);
+    assert.equal(ui.qrCheck.hidden, false);
+    assert.match(ui.qrStatus.textContent, /Demasiadas consultas/);
+    await ui.qrCheck.click();
+    assert.equal(ui.calls.length, 1);
 });

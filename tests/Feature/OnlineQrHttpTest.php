@@ -24,8 +24,11 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\BankQrObservationRecorder;
 use App\Services\CashSessionSummaryService;
+use App\Services\DeliveryQuoteService;
 use App\Services\OnlineOrderActionContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -125,7 +128,7 @@ class OnlineQrHttpTest extends TestCase
         $key = (string) Str::uuid();
         $input = ['idempotency_key' => $key, 'customer_name' => 'Cliente', 'customer_phone' => '70000000', 'fulfillment' => 'delivery',
             'address' => 'Calle', 'reference' => 'Portón', 'latitude' => -17.3769946, 'longitude' => -66.1771762, 'location_confirmed' => true,
-            'quote_token' => app(\App\Services\DeliveryQuoteService::class)->create($branch, -17.3769946, -66.1771762)['token'],
+            'quote_token' => app(DeliveryQuoteService::class)->create($branch, -17.3769946, -66.1771762)['token'],
             'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 2]]];
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
         if ($resolutionType === 'uncertain_known_qr') {
@@ -153,6 +156,7 @@ class OnlineQrHttpTest extends TestCase
             $this->assertDatabaseCount('kitchen_dispatches', 1);
             $this->assertSame(1, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
             $this->assertSame($prints, DB::table('print_attempts')->selectRaw('purpose, COUNT(*) as count')->groupBy('purpose')->pluck('count', 'purpose')->all());
+
             return;
         }
         if (in_array($resolutionType, ['legacy_unissued', 'legacy_unissued_cancelled'], true)) {
@@ -209,6 +213,7 @@ class OnlineQrHttpTest extends TestCase
             DB::table('dynamic_qr_intents')->where('id', $intent->id)->update(['generation_phase' => 'generation_unknown']);
             $input['idempotency_key'] = (string) Str::uuid();
             $this->withCookie(config('session.cookie'), Str::random(40))->postJson(route('storefront.preparation.store'), $input)->assertUnprocessable();
+
             return;
         }
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending')
@@ -234,7 +239,7 @@ class OnlineQrHttpTest extends TestCase
         if ($resolutionType === 'same_qr_different_transaction') {
             DB::transaction(function () use ($intent): void {
                 $locked = DynamicQrIntent::query()->lockForUpdate()->findOrFail($intent->id);
-                app(\App\Services\BankQrObservationRecorder::class)->record($locked, '0', [
+                app(BankQrObservationRecorder::class)->record($locked, '0', [
                     'qrId' => $locked->bank_qr_id, 'transactionId' => 'previous-ambiguous-transaction',
                 ]);
             });
@@ -247,6 +252,7 @@ class OnlineQrHttpTest extends TestCase
             $this->assertDatabaseCount('print_attempts', 0);
             $this->assertSame(0, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
             $this->assertSame(2, DB::table('bank_qr_observations')->where('dynamic_qr_intent_id', $intent->id)->count());
+
             return;
         }
         if ($resolutionType === 'legacy_classification') {
@@ -279,8 +285,15 @@ class OnlineQrHttpTest extends TestCase
             $this->postJson($statusUrl, ['idempotency_key' => $key])->assertStatus(419);
             $this->withoutMiddleware(PreventRequestForgery::class);
             $this->postJson($statusUrl, ['idempotency_key' => $key])->assertOk()
-                ->assertExactJson(['status' => 'pending'])->assertHeader('Cache-Control', 'no-store, private');
-            $this->postJson($statusUrl, ['idempotency_key' => $key])->assertOk()->assertExactJson(['status' => 'pending']);
+                ->assertJsonPath('status', 'pending')->assertJsonPath('amount', '24.00')
+                ->assertJsonPath('subtotal', '24.00')->assertJsonPath('delivery_amount', '0.00')
+                ->assertJsonPath('fulfillment', 'delivery')->assertJsonPath('customer_name', 'Cliente')
+                ->assertJsonPath('customer_phone', '70000000')->assertJsonPath('delivery_address', 'Calle')
+                ->assertJsonPath('delivery_reference', $input['reference'])
+                ->assertJsonPath('items.0.quantity', 2)->assertJsonPath('items.0.unit_price', '12.00')
+                ->assertJsonPath('expires_at', CarbonImmutable::parse($intent->expires_at, 'UTC')->toIso8601String())
+                ->assertJsonPath('qr_image', $intent->qr_image)->assertHeader('Cache-Control', 'no-store, private');
+            $this->postJson($statusUrl, ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending')->assertJsonPath('qr_image', $intent->qr_image);
             $this->postJson($statusUrl, ['idempotency_key' => (string) Str::uuid()])->assertNotFound();
             $this->postJson($statusUrl, ['idempotency_key' => 'not-a-uuid'])->assertUnprocessable();
             $this->postJson($statusUrl.'?idempotency_key='.$key, [])->assertUnprocessable();
@@ -317,6 +330,24 @@ class OnlineQrHttpTest extends TestCase
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending');
         $this->assertSame(1, $bank->generations);
         if ($resolutionType === 'accounting') {
+            config(['storefront.online_dynamic_qr_enabled' => true, 'storefront.delivery_payment_preparation_enabled' => true]);
+            // Each route must consume only its own IP counter, even when the
+            // other endpoints have reached their individual limits.
+            Cache::flush();
+            for ($i = 0; $i < 60; $i++) {
+                $this->getJson(route('storefront.preparation.availability'))->assertOk();
+            }
+            $this->getJson(route('storefront.preparation.availability'))->assertStatus(429)->assertHeader('Retry-After');
+            for ($i = 0; $i < 30; $i++) {
+                $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk();
+            }
+            $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertStatus(429)->assertHeader('Retry-After');
+            for ($i = 0; $i < 10; $i++) {
+                $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk();
+            }
+            $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertStatus(429)->assertHeader('Retry-After');
+            $this->assertSame(1, $bank->generations);
+            config(['storefront.online_dynamic_qr_enabled' => false, 'storefront.delivery_payment_preparation_enabled' => false]);
             Cache::flush();
             $messages = [];
             app('events')->listen(MessageLogged::class, function ($event) use (&$messages): void {
@@ -517,6 +548,7 @@ class OnlineQrHttpTest extends TestCase
             app(DynamicQrAction::class)->check(DynamicQrIntent::query()->findOrFail($intent->id));
             $this->assertDatabaseCount('payments', 0);
             $this->assertSame(0, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
+
             return;
         }
         if ($resolutionType === 'production_without_observations') {
@@ -552,7 +584,7 @@ class OnlineQrHttpTest extends TestCase
             } else {
                 DB::transaction(function () use ($other): void {
                     $otherIntent = DynamicQrIntent::query()->lockForUpdate()->findOrFail($other->id);
-                    app(\App\Services\BankQrObservationRecorder::class)->record($otherIntent, '1', [
+                    app(BankQrObservationRecorder::class)->record($otherIntent, '1', [
                         'qrId' => $otherIntent->bank_qr_id, 'transactionId' => 'simulated-transaction',
                     ]);
                 });

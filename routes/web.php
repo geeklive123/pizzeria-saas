@@ -55,8 +55,8 @@ Route::prefix('tienda')->name('storefront.')->middleware('storefront.context')->
     Route::get('/', StorefrontHomeController::class)->name('home');
     Route::get('/menu', StorefrontMenuController::class)->name('menu');
     Route::get('/promociones', StorefrontPromotionController::class)->name('promotions');
-    Route::post('/pizza/cotizar', PizzaPreviewController::class)->middleware('throttle:30,1')->name('pizza.preview');
-    Route::get('/pizza/opciones', PizzaOptionsController::class)->middleware('throttle:30,1')->name('pizza.options');
+    Route::post('/pizza/cotizar', PizzaPreviewController::class)->middleware('throttle:30,1,storefront-pizza-preview:')->name('pizza.preview');
+    Route::get('/pizza/opciones', PizzaOptionsController::class)->middleware('throttle:30,1,storefront-pizza-options:')->name('pizza.options');
     Route::get('/ubicacion', StorefrontLocationController::class)->name('location');
     Route::get('/checkout', [StorefrontCheckoutController::class, 'show'])->middleware('throttle:30,1,checkout-page:')->name('checkout');
     Route::get('/checkout/confirmacion', [StorefrontCheckoutController::class, 'confirmation'])->name('checkout.confirmation');
@@ -65,18 +65,18 @@ Route::prefix('tienda')->name('storefront.')->middleware('storefront.context')->
     Route::post('/checkout/delivery/buscar', [DeliveryController::class, 'search'])->middleware('throttle:20,1,delivery-search:')->name('delivery.search');
     Route::post('/checkout/delivery/direccion', [DeliveryController::class, 'reverse'])->middleware('throttle:30,1,delivery-reverse:')->name('delivery.reverse');
     Route::post('/checkout/delivery/cobertura', [DeliveryController::class, 'coverage'])->middleware('throttle:30,1,delivery-coverage:')->name('delivery.coverage');
-    Route::get('/checkout/preparacion/disponibilidad', [PaymentPreparationController::class, 'availability'])->middleware('throttle:60,1')->name('preparation.availability');
-    Route::post('/checkout/preparacion', [PaymentPreparationController::class, 'store'])->middleware('throttle:10,1')->name('preparation.store');
-    Route::post('/checkout/preparacion/resolver', [PaymentPreparationController::class, 'resolve'])->middleware('throttle:10,1')->name('preparation.resolve');
-    Route::post('/checkout/preparacion/orden', [PaymentPreparationController::class, 'order'])->middleware('throttle:10,1')->name('preparation.order');
-    Route::post('/checkout/preparacion/qr', [PaymentPreparationController::class, 'qr'])->middleware('throttle:10,1')->name('preparation.qr');
-    Route::post('/checkout/preparacion/qr/estado', [PaymentPreparationController::class, 'qrStatus'])->middleware('throttle:30,1')->name('preparation.qr.status');
-    Route::post('/checkout/preparacion/cancelar', [PaymentPreparationController::class, 'cancel'])->middleware('throttle:10,1')->name('preparation.cancel');
-    Route::post('/checkout/solicitudes', [StorefrontCheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
-    Route::post('/checkout/solicitudes/recuperar', [StorefrontCheckoutController::class, 'recover'])->middleware('throttle:10,1')->name('checkout.recover');
-    Route::post('/checkout/solicitudes/resolver', [StorefrontCheckoutController::class, 'resolve'])->middleware('throttle:10,1')->name('checkout.resolve');
+    Route::get('/checkout/preparacion/disponibilidad', [PaymentPreparationController::class, 'availability'])->middleware('throttle:60,1,storefront-preparation-availability:')->name('preparation.availability');
+    Route::post('/checkout/preparacion', [PaymentPreparationController::class, 'store'])->middleware('throttle:10,1,storefront-preparation-store:')->name('preparation.store');
+    Route::post('/checkout/preparacion/resolver', [PaymentPreparationController::class, 'resolve'])->middleware('throttle:10,1,storefront-preparation-resolve:')->name('preparation.resolve');
+    Route::post('/checkout/preparacion/orden', [PaymentPreparationController::class, 'order'])->middleware('throttle:10,1,storefront-preparation-order:')->name('preparation.order');
+    Route::post('/checkout/preparacion/qr', [PaymentPreparationController::class, 'qr'])->middleware('throttle:10,1,storefront-preparation-qr:')->name('preparation.qr');
+    Route::post('/checkout/preparacion/qr/estado', [PaymentPreparationController::class, 'qrStatus'])->middleware('throttle:30,1,storefront-preparation-qr-status:')->name('preparation.qr.status');
+    Route::post('/checkout/preparacion/cancelar', [PaymentPreparationController::class, 'cancel'])->middleware('throttle:10,1,storefront-preparation-cancel:')->name('preparation.cancel');
+    Route::post('/checkout/solicitudes', [StorefrontCheckoutController::class, 'store'])->middleware('throttle:10,1,storefront-checkout-store:')->name('checkout.store');
+    Route::post('/checkout/solicitudes/recuperar', [StorefrontCheckoutController::class, 'recover'])->middleware('throttle:10,1,storefront-checkout-recover:')->name('checkout.recover');
+    Route::post('/checkout/solicitudes/resolver', [StorefrontCheckoutController::class, 'resolve'])->middleware('throttle:10,1,storefront-checkout-resolve:')->name('checkout.resolve');
     Route::post('/checkout/whatsapp', fn () => response()->json(['message' => 'Este checkout fue reemplazado. Actualiza la página para registrar tu pedido.'], 410))
-        ->middleware('throttle:30,1')->name('checkout.whatsapp');
+        ->middleware('throttle:30,1,storefront-checkout-whatsapp:')->name('checkout.whatsapp');
 });
 
 Route::middleware('guest')->group(function (): void {

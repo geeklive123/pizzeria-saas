@@ -93,6 +93,7 @@ class OnlineCommercialQrJourneyTest extends TestCase
         $this->assertSame('paid', $intent->refresh()->status->value);
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $key])->assertOk()->assertExactJson([
             'status' => 'paid', 'code' => 'WEB-000001', 'order_number' => '#000001', 'amount' => $total, 'fulfillment' => 'delivery',
+            'items' => [['product_name' => $product->name, 'variant_name' => $variant->name, 'quantity' => 2, 'subtotal' => '24.00']],
         ]);
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseHas('payments', ['method' => 'qr', 'amount' => $total, 'status' => 'completed']);

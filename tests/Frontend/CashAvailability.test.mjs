@@ -65,3 +65,15 @@ test('a paid quote requires an open cash session for payment preparation', async
     ui.handlers['storefront:delivery-quote']();
     assert.equal(ui.submit.disabled, true);
 });
+
+
+test('availability throttling suppresses focus and interval requests until Retry-After', async () => {
+    const ui = setup(); await tick();
+    ui.responses.push({ ok: false, status: 429, headers: { get: () => '60' } });
+    await ui.api.check();
+    const count = ui.requests.length;
+    ui.handlers.interval(); ui.handlers.focus(); ui.handlers.visibilitychange();
+    await tick();
+    assert.equal(ui.requests.length, count);
+    assert.equal(ui.submit.disabled, true);
+});

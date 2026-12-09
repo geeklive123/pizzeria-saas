@@ -87,11 +87,11 @@
     <div class="payment-modal">
         <button type="button" class="payment-close" data-online-qr-close aria-label="Cerrar ventana de pago">×</button>
         <span class="eyebrow">Pago seguro</span><h2 id="payment-title">Paga tu pedido</h2>
-        <p class="payment-amount" data-online-qr-amount></p>
+        <p data-online-qr-order></p><p class="payment-amount" data-online-qr-amount></p>
         <img data-online-qr-image alt="QR de pago" width="260" height="260" hidden>
         <a class="button button-primary" data-online-qr-download download="qr-pedido.png" hidden>Descargar QR</a>
         <p data-online-qr-instructions hidden>Abre la aplicación de tu banco y escanea o carga este QR para pagar.</p>
-        <p data-online-qr-time></p><p data-online-qr-status role="status" aria-live="polite"></p>
+        <p data-online-qr-time></p><p class="summary-note">Cerrar esta ventana no cancela el pago.</p><details><summary>Ver datos del pedido</summary><div data-online-qr-snapshot></div></details><p data-online-qr-status role="status" aria-live="polite"></p>
         <button type="button" class="text-button" data-online-qr-check data-status-url="{{ route('storefront.preparation.qr.status') }}" hidden>Verificar estado del pago</button>
     </div>
 </div>

@@ -6,10 +6,12 @@ use App\Actions\CreateOnlineOrderRequestAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\OnlineOrderRequest as OrderInput;
 use App\Models\OnlineOrderRequest;
+use App\Models\OnlineOrderRequestItem;
 use App\Services\CreatePendingOnlineOrder;
 use App\Services\CurrentCashSessionService;
 use App\Services\EmitOnlineDynamicQr;
 use App\Services\OnlineCheckoutGuard;
+use App\Services\OnlineCommercialVersion;
 use App\Services\OnlinePaymentPreparationService;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -95,7 +97,9 @@ class PaymentPreparationController extends Controller
                 ->where(fn ($query) => $query->whereNull('setting.branch_id')->orWhereColumn('setting.branch_id', 'request.branch_id'))
                 ->select('intent.status', 'intent.expires_at', 'request.status as request_status', 'request.id as request_id',
                     'request.total as request_total', 'request.fulfillment', 'pos.status as pos_status', 'pos.operational_number',
-                    'payment.amount as payment_amount')
+                    'payment.amount as payment_amount', 'intent.qr_image', 'intent.amount as intent_amount',
+                    'request.subtotal', 'request.delivery_amount', 'request.customer_name', 'request.customer_phone',
+                    'request.delivery_address', 'request.delivery_reference', 'request.delivery_latitude', 'request.delivery_longitude', 'request.notes')
                 ->selectRaw('CASE WHEN payment.id IS NULL THEN 0 ELSE 1 END AS paid_verified')->first();
         } catch (QueryException) {
             return $this->unavailable();
@@ -103,19 +107,49 @@ class PaymentPreparationController extends Controller
         abort_unless($intent && in_array($intent->status, ['creating', 'pending', 'paid', 'failed', 'generation_unknown', 'cancelled', 'reconciliation_required'], true), 404);
 
         $publicStatus = match ($intent->status) {
-            'creating', 'pending' => $intent->request_status !== 'payment_preparation' || ($intent->expires_at && now()->gte(CarbonImmutable::parse($intent->expires_at, 'UTC'))) ? 'review' : 'pending',
+            'pending' => $intent->request_status !== 'payment_preparation' || ($intent->expires_at && now()->gte(CarbonImmutable::parse($intent->expires_at, 'UTC'))) ? 'review' : 'pending',
             'paid' => $intent->paid_verified && $intent->request_status === 'paid' && $intent->pos_status === 'paid'
                 && BigDecimal::of($intent->payment_amount)->isEqualTo($intent->request_total) ? 'paid' : 'review',
             default => 'review',
         };
 
+        if ($publicStatus === 'pending') {
+            try {
+                DB::transaction(function () use ($intent, $company, $branch, $guardId): void {
+                    $record = OnlineOrderRequest::query()->forCompany($company)->where('branch_id', $branch->id)
+                        ->where('checkout_guard_id', $guardId)->whereKey($intent->request_id)->lockForUpdate()->firstOrFail();
+                    app(OnlineCommercialVersion::class)->assertUnchanged($record);
+                });
+            } catch (ValidationException $exception) {
+                $publicStatus = 'review';
+            } catch (QueryException $exception) {
+                return $this->unavailable();
+            }
+        }
         $body = ['status' => $publicStatus];
+        if ($publicStatus === 'pending' && $intent->qr_image && $intent->expires_at
+            && BigDecimal::of($intent->intent_amount)->isEqualTo($intent->request_total)) {
+            $body += ['code' => 'WEB-'.str_pad((string) $intent->request_id, 6, '0', STR_PAD_LEFT),
+                'order_number' => $intent->operational_number === null ? null : '#'.str_pad((string) $intent->operational_number, 6, '0', STR_PAD_LEFT),
+                'amount' => (string) BigDecimal::of($intent->request_total)->toScale(2),
+                'subtotal' => (string) BigDecimal::of($intent->subtotal)->toScale(2),
+                'delivery_amount' => (string) BigDecimal::of($intent->delivery_amount ?? '0')->toScale(2),
+                'fulfillment' => $intent->fulfillment, 'customer_name' => $intent->customer_name,
+                'customer_phone' => $intent->customer_phone, 'delivery_address' => $intent->delivery_address,
+                'delivery_reference' => $intent->delivery_reference, 'delivery_latitude' => $intent->delivery_latitude,
+                'delivery_longitude' => $intent->delivery_longitude, 'notes' => $intent->notes,
+                'qr_image' => $intent->qr_image, 'expires_at' => CarbonImmutable::parse($intent->expires_at, 'UTC')->toIso8601String(),
+                'items' => OnlineOrderRequestItem::query()->where('online_order_request_id', $intent->request_id)
+                    ->orderBy('id')->get(['product_name', 'variant_name', 'quantity', 'unit_price', 'subtotal', 'configuration'])];
+        } elseif ($publicStatus === 'pending') {
+            $body['status'] = 'review';
+        }
         if ($publicStatus === 'paid') {
             $body += ['code' => 'WEB-'.str_pad((string) $intent->request_id, 6, '0', STR_PAD_LEFT),
                 'order_number' => $intent->operational_number === null ? null : '#'.str_pad((string) $intent->operational_number, 6, '0', STR_PAD_LEFT),
                 'amount' => (string) BigDecimal::of($intent->request_total)->toScale(2), 'fulfillment' => $intent->fulfillment];
             try {
-                $body['items'] = \App\Models\OnlineOrderRequestItem::query()->where('online_order_request_id', $intent->request_id)
+                $body['items'] = OnlineOrderRequestItem::query()->where('online_order_request_id', $intent->request_id)
                     ->orderBy('id')->get(['product_name', 'variant_name', 'quantity', 'subtotal']);
             } catch (QueryException) {
                 return $this->unavailable();

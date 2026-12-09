@@ -4,6 +4,7 @@ export function initCashAvailability(form, submit, warning, cartHasItems, errors
     if (form.dataset.preparationEnabled !== 'true' || !form.dataset.cashAvailabilityUrl || !submit || !warning) return null;
     let open = null;
     let requestNumber = 0;
+    let retryUntil = 0;
     const isDelivery = () => form.querySelector('input[name="fulfillment"]:checked')?.value === 'delivery';
     const render = () => {
         const delivery = isDelivery();
@@ -18,9 +19,17 @@ export function initCashAvailability(form, submit, warning, cartHasItems, errors
         submit.textContent = unavailable ? 'Pedidos no disponibles' : needsCash ? 'Preparar pedido' : 'Realizar pedido';
     };
     const check = async () => {
+        if (Date.now() < retryUntil) return;
         const current = ++requestNumber;
         try {
             const response = await fetch(form.dataset.cashAvailabilityUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if (response.status === 429) {
+                const header = response.headers.get('Retry-After');
+                const seconds = Number(header);
+                const delay = header && Number.isFinite(seconds) ? seconds * 1000 : Math.max(0, Date.parse(header) - Date.now()) || 60000;
+                retryUntil = Math.max(retryUntil, Date.now() + Math.max(delay, 1000));
+                throw new Error('unavailable');
+            }
             if (!response.ok) throw new Error('unavailable');
             const data = await response.json();
             if (typeof data.open !== 'boolean') throw new Error('invalid');
