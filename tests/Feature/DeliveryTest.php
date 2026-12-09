@@ -196,16 +196,44 @@ class DeliveryTest extends TestCase
             ->assertStatus(503)->assertDontSee('private provider detail');
     }
 
-    public function test_reverse_geocoding_returns_a_safe_label_and_handles_failure(): void
+    public function test_reverse_geocoding_uses_geoapify_and_returns_the_formatted_address(): void
     {
-        Http::fake(['*' => Http::response(['features' => [['properties' => ['street' => 'Calle Uno', 'housenumber' => '12', 'city' => 'Cochabamba']]]])]);
+        config(['storefront.delivery.routing.api_key' => 'fake-server-key']);
+        Http::fake(['*' => Http::response(['results' => [['formatted' => ' Calle Uno 12, Cochabamba ']]])]);
         $this->postJson(route('storefront.delivery.reverse'), ['latitude' => -17.38, 'longitude' => -66.17])
-            ->assertOk()->assertJsonPath('address', 'Calle Uno, 12, Cochabamba');
-        Http::assertSent(fn ($request) => str_contains($request->url(), '/reverse') && (float) $request['lat'] === -17.38 && (float) $request['lon'] === -66.17);
+            ->assertOk()->assertJsonPath('address', 'Calle Uno 12, Cochabamba')->assertDontSee('fake-server-key')
+            ->assertHeader('Cache-Control', 'no-store, private');
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://api.geoapify.com/v1/geocode/reverse?')
+            && (float) $request['lat'] === -17.38 && (float) $request['lon'] === -66.17
+            && $request['lang'] === 'es' && $request['format'] === 'json' && (int) $request['limit'] === 1
+            && $request['apiKey'] === 'fake-server-key');
+        Http::assertSentCount(1);
         $this->postJson(route('storefront.delivery.reverse'), ['latitude' => 91, 'longitude' => -66.17])->assertUnprocessable();
-        Http::fake(fn () => throw new ConnectionException('secret provider failure'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_reverse_geocoding_handles_empty_results_and_provider_failures_safely(): void
+    {
+        config(['storefront.delivery.routing.api_key' => 'fake-server-key']);
+        $calls = 0;
+        Http::fake(function () use (&$calls) {
+            return match (++$calls) {
+                1 => Http::response(['results' => []]),
+                2 => Http::response(['results' => [['formatted' => str_repeat('a', 320)]]]),
+                3 => Http::response(['message' => 'fake-server-key'], 403),
+                default => throw new ConnectionException('fake-server-key secret provider failure'),
+            };
+        });
         $this->postJson(route('storefront.delivery.reverse'), ['latitude' => -17.38, 'longitude' => -66.17])
-            ->assertStatus(503)->assertDontSee('secret provider failure');
+            ->assertOk()->assertExactJson(['address' => null]);
+        $this->assertSame(str_repeat('a', 300), $this->postJson(route('storefront.delivery.reverse'), ['latitude' => -17.38, 'longitude' => -66.17])->json('address'));
+        $this->postJson(route('storefront.delivery.reverse'), ['latitude' => -17.38, 'longitude' => -66.17])
+            ->assertStatus(503)->assertDontSee('fake-server-key');
+        $this->postJson(route('storefront.delivery.reverse'), ['latitude' => -17.38, 'longitude' => -66.17])
+            ->assertStatus(503)->assertDontSee('fake-server-key')->assertDontSee('secret provider failure');
+        config(['storefront.delivery.routing.api_key' => null]);
+        $this->postJson(route('storefront.delivery.reverse'), ['latitude' => -17.38, 'longitude' => -66.17])->assertStatus(503);
+        $this->assertSame(4, $calls);
     }
 
     public function test_address_search_enforces_a_rate_limit(): void

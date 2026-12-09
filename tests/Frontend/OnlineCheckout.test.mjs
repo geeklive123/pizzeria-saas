@@ -649,3 +649,227 @@ test('active bank check confirms payment without a second emission', async () =>
     assert.deepEqual(ui.calls.map((call) => call.url), ['/qr/status', '/qr/status', '/qr/verify', '/qr/status']);
     assert.deepEqual(ui.navigations, ['/confirmation']);
 });
+
+test('new customer without cookies completes fields and selects map location during recovery without cancellation', async () => {
+    let finishIdentity;
+    const identityResponse = new Promise((resolve) => { finishIdentity = resolve; });
+    const ui = setup(new Map(), [identityResponse], true, {
+        identityRecoverUrl: '/identity',
+        onlineQrEnabled: 'true',
+        onlineOrderUrl: '/prepare/order',
+        onlineQrUrl: '/prepare/qr',
+        fakePolling: true,
+    });
+    assert.equal(ui.submit.disabled, true);
+    await ui.form.submit({ preventDefault() {} });
+    ui.restoredFields.customer_name.value = 'Ana';
+    ui.form.input({ type: 'input', target: { name: 'customer_name' } });
+    ui.restoredFields.address.value = 'Av. America';
+    ui.form.input({ type: 'input', target: { name: 'address' } });
+    ui.form['storefront:location-changed']({ type: 'storefront:location-changed' });
+    finishIdentity(ok({ found: false }));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ui.submit.disabled, false);
+    assert.equal(ui.error.hidden, true);
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/identity']);
+    ui.responses.push(
+        ok({ created: true, ready: true, subtotal: '24.00' }),
+        ok({ ready: true }),
+        ok({ status: 'pending', qr_image: 'data:image/png;base64,NEW', amount: '24.00', expires_at: '2099-01-01T00:00:00Z' }),
+    );
+    await ui.form.submit({ preventDefault() {} });
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/identity', '/prepare', '/prepare/order', '/prepare/qr']);
+    assert.equal(ui.qrImage.src, 'data:image/png;base64,NEW');
+});
+
+test('consecutive purchase without local storage verifies paid order, preserves new cart, and ignores marker moves during recovery', async () => {
+    const paidKey = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    let finishStatus;
+    const statusResponse = new Promise((resolve) => { finishStatus = resolve; });
+    const saved = new Map();
+    const ui = setup(saved, [ok({ found: true, idempotency_key: paidKey, bank_review: true }), statusResponse], true, {
+        identityRecoverUrl: '/identity',
+        onlineQrEnabled: 'true',
+        onlineOrderUrl: '/prepare/order',
+        onlineQrUrl: '/prepare/qr',
+        confirmationUrl: '/confirmation',
+        fakePolling: true,
+    });
+    ui.context.cart = [{ variantUlid: 'new-pizza', quantity: 1, price: '45.00' }];
+    await new Promise((resolve) => setImmediate(resolve));
+    // Move map marker and autocomplete address while /qr/status is still verifying the historical paid order.
+    ui.restoredFields.address.value = 'Calle Nueva 123';
+    ui.form.input({ type: 'input', target: { name: 'address' } });
+    ui.form['storefront:location-changed']({ type: 'storefront:location-changed' });
+    finishStatus(ok({ status: 'paid', code: 'WEB-000001', order_number: '#000042', amount: '24.00', fulfillment: 'delivery' }));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(ui.error.hidden, true);
+    assert.equal(ui.qr.hidden, true);
+    assert.equal(ui.submit.hidden, false);
+    assert.equal(ui.submit.disabled, false);
+    assert.deepEqual(ui.navigations, []);
+    assert.equal(ui.cleared(), 0);
+    assert.equal(ui.context.cart[0].variantUlid, 'new-pizza');
+    assert.equal(ui.calls.some((call) => call.url === '/prepare/cancel'), false);
+
+    // Moving the marker again after recovery also never cancels the paid order.
+    ui.form['storefront:location-changed']({ type: 'storefront:location-changed' });
+    assert.equal(ui.error.hidden, true);
+    assert.equal(ui.calls.some((call) => call.url === '/prepare/cancel'), false);
+
+    ui.responses.push(
+        ok({ created: true, ready: true, subtotal: '45.00' }),
+        ok({ ready: true }),
+        ok({ status: 'pending', qr_image: 'data:image/png;base64,SECOND', amount: '45.00', expires_at: '2099-01-01T00:00:00Z' }),
+    );
+    await ui.form.submit({ preventDefault() {} });
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/identity', '/qr/status', '/prepare', '/prepare/order', '/prepare/qr']);
+    assert.notEqual(ui.calls[2].body.idempotency_key, paidKey);
+    assert.equal(ui.qrImage.src, 'data:image/png;base64,SECOND');
+});
+
+test('marker movement and address autocomplete during unissued preparation recovery cancel once before unlocking checkout', async () => {
+    let finishIdentity;
+    const identityResponse = new Promise((resolve) => { finishIdentity = resolve; });
+    const saved = new Map();
+    const ui = setup(saved, [
+        identityResponse,
+        ok({ created: true, ready: true, total: '24.00' }),
+        ok({ cancelled: true }),
+    ], true, { identityRecoverUrl: '/identity' });
+
+    // User autocompletes address and moves marker while identity recovery is still in flight.
+    ui.restoredFields.address.value = 'Av. Heroinas';
+    ui.form.input({ type: 'input', target: { name: 'address' } });
+    ui.form['storefront:location-changed']({ type: 'storefront:location-changed' });
+    finishIdentity(ok({ found: true, idempotency_key: 'unissued-key', bank_review: false }));
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/identity', '/prepare/resolve', '/prepare/cancel']);
+    assert.equal(ui.confirmation.hidden, true);
+    assert.equal(ui.error.hidden, true);
+    assert.equal(saved.has('masa-y-mana-delivery-preparation-v1'), false);
+    assert.equal(ui.submit.disabled, false);
+});
+
+test('automatic blur change events and modal focus transitions do not cancel an active preparation or abort QR display', async () => {
+    const ui = setup(new Map(), [
+        ok({ created: true, ready: true, subtotal: '24.00' }),
+        ok({ ready: true }),
+        ok({ status: 'pending', qr_image: 'data:image/png;base64,FOCUS', amount: '24.00', expires_at: '2099-01-01T00:00:00Z' }),
+    ], true, {
+        onlineQrEnabled: 'true',
+        onlineOrderUrl: '/prepare/order',
+        onlineQrUrl: '/prepare/qr',
+        fakePolling: true,
+    });
+    ui.restoredFields.customer_phone.value = '71234567';
+    ui.form.input({ type: 'input', target: { name: 'customer_phone' } });
+    const originalFocus = ui.close.focus;
+    ui.close.focus = () => {
+        originalFocus.call(ui.close);
+        // Simulate browser firing change on blur of the previously edited input when QR modal steals focus.
+        ui.form.change({ type: 'change', target: { name: 'customer_phone' } });
+    };
+    await ui.form.submit({ preventDefault() {} });
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/prepare', '/prepare/order', '/prepare/qr']);
+    assert.equal(ui.error.hidden, true);
+    assert.equal(ui.qrImage.hidden, false);
+    assert.equal(ui.qrImage.src, 'data:image/png;base64,FOCUS');
+});
+
+test('temporary cancellation failure retries and confirms cancellation before creating a new preparation', async () => {
+    const ui = setup(new Map(), [ok({ created: true, ready: true, subtotal: '24.00' })], true);
+    await ui.form.submit({ preventDefault() {} });
+    const firstKey = ui.calls[0].body.idempotency_key;
+
+    ui.responses.push(new Error('offline'));
+    ui.form['storefront:location-changed']({ type: 'storefront:location-changed' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(JSON.parse(ui.saved.get('masa-y-mana-delivery-preparation-v1')).dirty, true);
+    assert.match(ui.error.textContent, /No se pudo cancelar/);
+
+    // Once connection is restored, submitting cancels the dirty unissued preparation first.
+    ui.responses.push(
+        ok({ created: true, ready: true, subtotal: '24.00' }),
+        ok({ cancelled: true }),
+        ok({ created: true, ready: true, subtotal: '24.00' }),
+    );
+    await ui.form.submit({ preventDefault() {} });
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/prepare', '/prepare/resolve', '/prepare/resolve', '/prepare/cancel', '/prepare']);
+    assert.equal(ui.calls[3].body.idempotency_key, firstKey);
+    assert.notEqual(ui.calls[4].body.idempotency_key, firstKey);
+    assert.equal(ui.error.hidden, true);
+});
+
+test('404 and 409 responses never authorize a new operation and stop repeated cancellation attempts', async () => {
+    const unauthorized = setup(new Map(), [{ ok: false, status: 404, json: async () => ({ message: 'Not Found' }) }], true, {
+        identityRecoverUrl: '/identity',
+        onlineQrEnabled: 'true',
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(unauthorized.error.hidden, false);
+    await unauthorized.form.submit({ preventDefault() {} });
+    assert.deepEqual(unauthorized.calls.map((call) => call.url), ['/identity']);
+
+    const conflict = setup(new Map(), [ok({ created: true, ready: true, subtotal: '24.00' })], true);
+    await conflict.form.submit({ preventDefault() {} });
+    conflict.responses.push(
+        ok({ created: true, ready: true, subtotal: '24.00' }),
+        { ok: false, status: 409, json: async () => ({ message: 'El QR anterior puede seguir vigente. Contacta al restaurante para revisar el pago.' }) },
+    );
+    conflict.form['storefront:location-changed']({ type: 'storefront:location-changed' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.match(conflict.error.textContent, /revisar el pago/);
+    const callCount = conflict.calls.length;
+    conflict.restoredFields.customer_name.value = 'Otro';
+    conflict.form.input({ type: 'input', target: { name: 'customer_name' } });
+    conflict.form['storefront:location-changed']({ type: 'storefront:location-changed' });
+    await conflict.form.submit({ preventDefault() {} });
+    assert.equal(conflict.calls.length, callCount);
+});
+
+test('reload recovery coordinates concurrent marker move into a single serialized cancellation and preserves pending QR snapshot restoration', async () => {
+    let finishResolve, finishCancel;
+    const resolveResponse = new Promise((resolve) => { finishResolve = resolve; });
+    const cancelResponse = new Promise((resolve) => { finishCancel = resolve; });
+    const saved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'reload-unissued-key' })]]);
+    const ui = setup(saved, [resolveResponse, cancelResponse], true);
+
+    assert.equal(ui.submit.disabled, true);
+    ui.form['storefront:location-changed']({ type: 'storefront:location-changed' });
+    finishResolve(ok({ created: true, ready: true, total: '24.00' }));
+    await new Promise((resolve) => setImmediate(resolve));
+    // Submit remains locked until cancellation confirmation completes.
+    assert.equal(ui.submit.disabled, true);
+    assert.equal(ui.confirmation.hidden, true);
+    finishCancel(ok({ cancelled: true }));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(ui.calls.map((call) => call.url), ['/prepare/resolve', '/prepare/cancel']);
+    assert.equal(saved.has('masa-y-mana-delivery-preparation-v1'), false);
+    assert.equal(ui.submit.disabled, false);
+
+    // Pending QR reload snapshot restoration never triggers spurious cancellation on blur/change.
+    const qrSaved = new Map([['masa-y-mana-delivery-preparation-v1', JSON.stringify({ key: 'reload-qr-key', qrRequested: true })]]);
+    const qrUi = setup(qrSaved, [ok({
+        status: 'pending',
+        qr_image: 'data:image/png;base64,PENDING',
+        amount: '50.00',
+        subtotal: '40.00',
+        delivery_amount: '10.00',
+        fulfillment: 'delivery',
+        customer_name: 'Cliente',
+        customer_phone: '70000000',
+        delivery_address: 'Calle 1',
+        delivery_reference: 'Porton',
+        expires_at: '2099-01-01T00:00:00Z',
+        items: [],
+    })], true, { fakePolling: true });
+    await new Promise((resolve) => setImmediate(resolve));
+    qrUi.form.change({ type: 'change', target: { name: 'customer_name' } });
+    assert.equal(qrUi.error.hidden, true);
+    assert.equal(qrUi.qrImage.hidden, false);
+    assert.equal(qrUi.submit.hidden, true);
+    assert.deepEqual(qrUi.calls.map((call) => call.url), ['/qr/status']);
+});

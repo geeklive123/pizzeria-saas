@@ -10,28 +10,6 @@ use Throwable;
 
 class PhotonAddressSearch implements AddressSearch
 {
-    public function reverse(float $latitude, float $longitude): ?string
-    {
-        try {
-            $response = Http::connectTimeout(3)->timeout(4)->acceptJson()
-                ->withHeaders(['User-Agent' => 'MasaManaStorefront/1.0'])
-                ->get(config('storefront.delivery.photon_reverse_url'), ['lat' => $latitude, 'lon' => $longitude, 'limit' => 1]);
-            if (! $response->successful()) {
-                throw new RuntimeException('Dirección no disponible.');
-            }
-            $properties = $response->json('features.0.properties', []);
-            if (! is_array($properties)) {
-                return null;
-            }
-            $parts = array_filter(array_map(fn ($key) => is_string($properties[$key] ?? null) ? trim($properties[$key]) : '', ['name', 'street', 'housenumber', 'city', 'state']));
-            $label = mb_substr(implode(', ', array_unique($parts)), 0, 300);
-
-            return $label !== '' ? $label : null;
-        } catch (Throwable) {
-            throw new RuntimeException('No se pudo obtener la dirección aproximada.');
-        }
-    }
-
     public function search(string $query, array $origin): array
     {
         $key = 'address-search:'.hash('sha256', mb_strtolower($query).'|'.$origin['latitude'].'|'.$origin['longitude']);

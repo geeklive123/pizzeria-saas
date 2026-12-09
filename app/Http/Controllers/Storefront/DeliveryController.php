@@ -6,7 +6,7 @@ use App\Contracts\AddressSearch;
 use App\Http\Controllers\Controller;
 use App\Services\DeliveryCoverageService;
 use App\Services\DeliveryQuoteService;
-use App\Services\PhotonAddressSearch;
+use App\Services\GeoapifyReverseGeocoder;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +14,7 @@ use RuntimeException;
 
 class DeliveryController extends Controller
 {
-    public function reverse(Request $request, PhotonAddressSearch $search): JsonResponse
+    public function reverse(Request $request, GeoapifyReverseGeocoder $search): JsonResponse
     {
         $data = $request->validate(['latitude' => ['required', 'numeric', 'between:-90,90'], 'longitude' => ['required', 'numeric', 'between:-180,180']]);
         try {
