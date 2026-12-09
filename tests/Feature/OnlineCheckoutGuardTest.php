@@ -75,8 +75,14 @@ class OnlineCheckoutGuardTest extends TestCase
             'location_confirmed' => true, 'quote_token' => $quote['token'], 'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 2]]];
         $first = $input['idempotency_key'];
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
+        $this->postJson(route('storefront.checkout.identity.recover'))->assertOk()
+            ->assertJsonPath('found', true)->assertJsonPath('idempotency_key', $first)->assertJsonPath('bank_review', false);
         $this->postJson(route('storefront.preparation.order'), ['idempotency_key' => $first])->assertOk();
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $first])->assertOk()->assertJsonPath('status', 'pending');
+        $guardId = DB::table('online_order_requests')->where('idempotency_key', $first)->value('checkout_guard_id');
+        $this->withSession(['online_checkout_guard.'.$company->id.'.'.$branch->id => $guardId]);
+        $this->postJson(route('storefront.checkout.identity.recover'))->assertOk()
+            ->assertJsonPath('idempotency_key', $first)->assertJsonPath('bank_review', true);
         $second = (string) Str::uuid();
         $input['idempotency_key'] = $second;
         $this->postJson(route('storefront.preparation.store'), $input)->assertUnprocessable();
@@ -86,6 +92,8 @@ class OnlineCheckoutGuardTest extends TestCase
         $bank->paymentAmount = '36.00';
         app(DynamicQrAction::class)->check(DynamicQrIntent::query()->sole());
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $first])->assertOk()->assertJsonPath('status', 'paid');
+        $this->postJson(route('storefront.checkout.identity.recover'))->assertOk()
+            ->assertJsonPath('idempotency_key', $first)->assertJsonPath('bank_review', true);
         // A paid label alone is insufficient if the recorded payment is inconsistent.
         DB::table('payments')->update(['amount' => '1.00']);
         $this->postJson(route('storefront.preparation.store'), $input)->assertUnprocessable();

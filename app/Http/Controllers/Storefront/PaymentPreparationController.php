@@ -31,8 +31,10 @@ class PaymentPreparationController extends Controller
     {
         $company = $request->attributes->get('storefrontCompany');
         $branch = $request->attributes->get('storefrontBranch');
-        $scoped = 'online_checkout_capability_'.$company->id.'_'.$branch->id;
-        $guardId = $guard->recover($request, $company, $branch, $request->cookie($scoped) ?? $request->cookie('online_checkout_capability'));
+        // Resolve a valid capability or an already authorized session, and create
+        // an identity only for a genuinely new session. Invalid or revoked
+        // capabilities still fail closed in the guard.
+        $guardId = $guard->forRequest($request, $company, $branch);
         $linked = DB::table('dynamic_qr_intents as intent')
             ->join('online_qr_operations as operation', 'operation.dynamic_qr_intent_id', '=', 'intent.id')
             ->join('online_order_requests as request', 'request.id', '=', 'operation.online_order_request_id')
