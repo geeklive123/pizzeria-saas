@@ -55,6 +55,14 @@ return [
             'throw' => true,
         ],
 
+        // Private commercial uploads; served through controlled application routes.
+        'commercial_media' => [
+            'driver' => 'local',
+            'root' => env('COMMERCIAL_MEDIA_ROOT', storage_path('app/commercial-media')),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

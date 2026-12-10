@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Actions\SaveCategoryAction;
 use App\Http\Requests\CategoryRequest;
 use App\Models\Category;
+use App\Services\CategoryCommercialPhoto;
+use App\Services\CommercialMedia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CategoryController extends Controller
 {
@@ -29,10 +32,10 @@ class CategoryController extends Controller
         return view('categories.form', ['category' => new Category(['is_active' => true, 'sort_order' => $nextOrder])]);
     }
 
-    public function store(CategoryRequest $request, SaveCategoryAction $action): RedirectResponse
+    public function store(CategoryRequest $request, SaveCategoryAction $action, CategoryCommercialPhoto $photos): RedirectResponse
     {
         Gate::authorize('create', Category::class);
-        $action->execute($this->company(), $request->user(), $request->validated());
+        $photos->save($this->company(), $request->user(), $request->validated(), null, $action);
 
         return redirect()->route('categories.index')->with('success', 'Categoría creada correctamente.');
     }
@@ -45,11 +48,11 @@ class CategoryController extends Controller
         return view('categories.form', compact('category'));
     }
 
-    public function update(CategoryRequest $request, string $category, SaveCategoryAction $action): RedirectResponse
+    public function update(CategoryRequest $request, string $category, SaveCategoryAction $action, CategoryCommercialPhoto $photos): RedirectResponse
     {
         $category = $this->category($category);
         Gate::authorize('update', $category);
-        $action->execute($this->company(), $request->user(), $request->validated(), $category);
+        $photos->save($this->company(), $request->user(), $request->validated(), $category, $action);
 
         return redirect()->route('categories.index')->with('success', 'Categoría actualizada correctamente.');
     }
@@ -66,6 +69,15 @@ class CategoryController extends Controller
         ], $category);
 
         return back()->with('success', 'Estado de la categoría actualizado.');
+    }
+
+    public function photo(string $category, CommercialMedia $media): BinaryFileResponse
+    {
+        $category = $this->category($category);
+        Gate::authorize('view', $category);
+        abort_unless($media->available($category->commercial_photo_path, $this->company()->id, 'category'), 404);
+
+        return $media->response($category->commercial_photo_path);
     }
 
     private function category(string $ulid): Category

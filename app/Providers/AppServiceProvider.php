@@ -8,6 +8,7 @@ use App\Models\CashRegister;
 use App\Models\CashSession;
 use App\Models\Category;
 use App\Models\Company;
+use App\Models\CommercialBanner;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Ingredient;
@@ -109,6 +110,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Membership::class, MembershipPolicy::class);
         Gate::policy(Unit::class, CatalogPolicy::class);
         Gate::policy(Category::class, CatalogPolicy::class);
+        Gate::policy(CommercialBanner::class, CatalogPolicy::class);
         Gate::policy(Product::class, CatalogPolicy::class);
         Gate::policy(ProductVariant::class, CatalogPolicy::class);
         Gate::policy(Promotion::class, CatalogPolicy::class);

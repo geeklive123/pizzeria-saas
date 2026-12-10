@@ -8,6 +8,7 @@ use App\Http\Controllers\CashController;
 use App\Http\Controllers\CashRegisterController;
 use App\Http\Controllers\CashSessionTransferController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CommercialBannerController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContextController;
 use App\Http\Controllers\DashboardController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\Storefront\CheckoutController as StorefrontCheckoutController;
 use App\Http\Controllers\Storefront\DeliveryController;
 use App\Http\Controllers\Storefront\HomeController as StorefrontHomeController;
+use App\Http\Controllers\Storefront\CommercialMediaController as StorefrontCommercialMediaController;
 use App\Http\Controllers\Storefront\LocationController as StorefrontLocationController;
 use App\Http\Controllers\Storefront\MenuController as StorefrontMenuController;
 use App\Http\Controllers\Storefront\PaymentPreparationController;
@@ -53,6 +55,8 @@ Route::get('/', fn () => auth()->check() ? redirect()->route('dashboard') : view
 
 Route::prefix('tienda')->name('storefront.')->middleware('storefront.context')->group(function (): void {
     Route::get('/', StorefrontHomeController::class)->name('home');
+    Route::get('/contenido/banner/{banner}/{kind}', [StorefrontCommercialMediaController::class, 'banner'])->whereUlid('banner')->whereIn('kind', ['media', 'poster'])->name('commercial-media');
+    Route::get('/contenido/categoria/{category}', [StorefrontCommercialMediaController::class, 'category'])->whereUlid('category')->name('category-photo');
     Route::get('/menu', StorefrontMenuController::class)->name('menu');
     Route::get('/promociones', StorefrontPromotionController::class)->name('promotions');
     Route::post('/pizza/cotizar', PizzaPreviewController::class)->middleware('throttle:30,1,storefront-pizza-preview:')->name('pizza.preview');
@@ -220,6 +224,10 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/promotions/{promotion}/toggle', [PromotionController::class, 'toggle'])->name('promotions.toggle');
             Route::resource('toppings', ToppingController::class)->except(['show', 'destroy']);
             Route::post('/toppings/{topping}/toggle', [ToppingController::class, 'toggle'])->name('toppings.toggle');
+            Route::get('/administracion/banners/{banner}/archivo/{kind}', [CommercialBannerController::class, 'media'])->whereIn('kind', ['media', 'poster'])->name('commercial-banners.media');
+            Route::post('/administracion/banners/{banner}/toggle', [CommercialBannerController::class, 'toggle'])->name('commercial-banners.toggle');
+            Route::resource('administracion/banners', CommercialBannerController::class)->parameters(['banners' => 'banner'])->except('show')->names('commercial-banners');
+            Route::get('/categories/{category}/commercial-photo', [CategoryController::class, 'photo'])->name('categories.commercial-photo');
             Route::resource('categories', CategoryController::class)->except(['show', 'destroy']);
             Route::post('/categories/{category}/toggle', [CategoryController::class, 'toggle'])->name('categories.toggle');
             Route::resource('units', UnitController::class)->except(['show', 'destroy']);

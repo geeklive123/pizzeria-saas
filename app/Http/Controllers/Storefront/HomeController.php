@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Storefront;
 use App\Enums\ProductType;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Services\CommercialMedia;
 use App\Services\StorefrontCatalogService;
 use App\Services\StorefrontPromotionCatalogService;
 use Illuminate\Http\Request;
@@ -16,6 +17,7 @@ class HomeController extends Controller
         Request $request,
         StorefrontCatalogService $catalog,
         StorefrontPromotionCatalogService $promotionCatalog,
+        CommercialMedia $commercialMedia,
     ): View {
         /** @var Company $company */
         $company = $request->attributes->get('storefrontCompany');
@@ -28,13 +30,13 @@ class HomeController extends Controller
             ->take(6)
             ->values();
 
-        return view('storefront.home', [
+        return view('storefront.home', array_merge($commercialMedia->storefront($company), [
             'company' => $company,
             'branch' => $branch,
             'featuredProducts' => $featuredProducts,
             'featuredPromotions' => $promotionCatalog->activeFor($company, $branch, 3),
             'variantAvailability' => $storefrontCatalog['variantAvailability'],
             'demoMode' => (bool) config('storefront.demo_mode', true),
-        ]);
+        ]));
     }
 }

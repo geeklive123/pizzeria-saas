@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Category;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
@@ -26,6 +27,12 @@ class StorefrontVisibilityService
                 $visible->{$method}('ulid', $ulids);
             }
         });
+    }
+
+    public function categoryIsVisible(Category $category): bool
+    {
+        return in_array($category->name, $this->strings(config('storefront.visibility.category_names', [])), true)
+            || in_array($category->ulid, $this->strings(config('storefront.visibility.category_ulids', [])), true);
     }
 
     public function applyProductVisibility(Builder|Relation $query): Builder|Relation

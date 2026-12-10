@@ -34,6 +34,7 @@
             ['route' => 'suppliers.index', 'label' => 'Proveedores', 'icon' => '⇥', 'pattern' => 'suppliers.*', 'visible' => ! $isCashier && \Illuminate\Support\Facades\Gate::allows('viewAny', \App\Models\Supplier::class)],
         ]],
         ['key' => 'administration', 'label' => 'Administración', 'items' => [
+            ['route' => 'commercial-banners.index', 'label' => 'Banners de la tienda', 'icon' => 'B', 'pattern' => 'commercial-banners.*', 'visible' => \Illuminate\Support\Facades\Gate::allows('viewAny', \App\Models\CommercialBanner::class)],
             ['route' => 'expenses.index', 'label' => 'Gastos', 'icon' => '−', 'pattern' => 'expenses.*', 'visible' => ! $isCashier && \Illuminate\Support\Facades\Gate::allows('viewAny', \App\Models\Expense::class)],
             ['route' => 'memberships.index', 'label' => 'Usuarios', 'icon' => '◎', 'pattern' => 'memberships.*', 'visible' => ! $isCashier && \Illuminate\Support\Facades\Gate::allows('viewAny', \App\Models\Membership::class)],
             ['route' => 'user-access-logs.index', 'label' => 'Registro de accesos', 'icon' => '◷', 'pattern' => 'user-access-logs.*', 'visible' => in_array($membership->role, [\App\Enums\MembershipRole::Owner, \App\Enums\MembershipRole::Admin], true)],

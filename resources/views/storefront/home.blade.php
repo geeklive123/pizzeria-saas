@@ -3,6 +3,13 @@
 @php
     $catalogSnapshot = app(\App\Services\StorefrontCatalogService::class)->catalog($company, $branch);
     $catalogCategories = $catalogSnapshot['categories'];
+    $commercialMedia = app(\App\Services\CommercialMedia::class);
+    $catalogCategories->each(function ($category) use ($company, $categoryBanners, $commercialMedia) {
+        $category->banner_url = $categoryBanners[$category->id] ?? null;
+        if ($commercialMedia->available($category->commercial_photo_path, $company->id, 'category')) {
+            $category->image_url = route('storefront.category-photo', $category->ulid);
+        }
+    });
     $catalogAvailability = $variantAvailability ?? $catalogSnapshot['variantAvailability'];
     $allPromotions = app(\App\Services\StorefrontPromotionCatalogService::class)->activeFor($company, $branch);
     view()->share('storefrontHeaderCategories', $catalogCategories);
@@ -144,17 +151,17 @@
 
                             <div class="shell hero-slide-inner">
                                 <div class="hero-slide-copy">
-                                    <span class="hero-ribbon">{{ $banner['badge'] }}</span>
+                                    @if(!empty($banner['badge']))<span class="hero-ribbon">{{ $banner['badge'] }}</span>@endif
                                     @if($bannerIndex === 0)
                                         <h1>{{ $banner['title'] }}</h1>
                                     @else
                                         <h2 class="hero-slide-heading">{{ $banner['title'] }}</h2>
                                     @endif
                                     <p>{{ $banner['subtitle'] }}</p>
-                                    <a class="hero-cta-btn" href="{{ $banner['cta_href'] }}" @if(!empty($banner['cta_slug'])) data-category-link="{{ $banner['cta_slug'] }}" @endif>
+                                    @if(!empty($banner['cta_label']) && !empty($banner['cta_href']))<a class="hero-cta-btn" href="{{ $banner['cta_href'] }}" @if(!empty($banner['cta_slug'])) data-category-link="{{ $banner['cta_slug'] }}" @endif>
                                         <span>{{ $banner['cta_label'] }}</span>
                                         <span aria-hidden="true">→</span>
-                                    </a>
+                                    </a>@endif
                                 </div>
                             </div>
                         </article>
