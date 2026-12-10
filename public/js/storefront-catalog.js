@@ -8,27 +8,42 @@ export function initStorefrontCatalog(doc = document, win = window) {
         });
     };
 
-    // Keep availability badge in sync when selecting radio size pills on commercial cards.
-    doc.addEventListener('change', (event) => {
-        const target = event.target;
-        if (!target || target.type !== 'radio' || !target.closest?.('.commercial-variants')) return;
+    const syncSelectedVariantCard = (target) => {
+        if (!target || target.type !== 'radio' || target.disabled || !target.closest?.('.commercial-variants')) return;
         const card = target.closest('[data-product-card]');
         if (!card) return;
+
+        card.dataset.variantPicked = 'true';
+
+        const priceNode = card.querySelector('[data-selected-price]');
+        if (priceNode && target.dataset.price) {
+            priceNode.textContent = target.dataset.price;
+        }
+
         const availability = card.querySelector('[data-selected-availability]');
         if (availability) {
             availability.textContent = target.dataset.statusLabel || 'Disponibilidad por confirmar';
             availability.className = `availability-note status-${target.dataset.status || 'untracked'}`;
         }
+
         const fromBadge = card.querySelector('[data-price-from]');
         if (fromBadge) {
-            const radios = [...card.querySelectorAll('.commercial-variants input[type="radio"]')];
-            const prices = radios.map((input) => Number(input.dataset.price)).filter((n) => Number.isFinite(n));
-            const minPrice = prices.length ? Math.min(...prices) : NaN;
-            fromBadge.hidden = !(Number(target.dataset.price) <= minPrice);
+            fromBadge.hidden = true;
+        }
+    };
+
+    // Keep exact price, availability badge, and "Desde" state in sync when selecting a specific variant.
+    doc.addEventListener('change', (event) => syncSelectedVariantCard(event.target));
+    doc.addEventListener('click', (event) => {
+        const pill = event.target?.closest?.('.commercial-variant-pill');
+        if (!pill) return;
+        const radio = pill.querySelector?.('input[type="radio"]');
+        if (radio && !radio.disabled) {
+            syncSelectedVariantCard(radio);
         }
     });
 
-    // Hero carousel controller with image/video support and automatic pause rules.
+    // Hero carousel controller with image/video support, deferred inactive video loading, and pause rules.
     const carousel = doc.querySelector('[data-hero-carousel]');
     let setCarouselHomeVisible = () => {};
 
@@ -58,11 +73,26 @@ export function initStorefrontCatalog(doc = document, win = window) {
             || reducedMotionQuery?.matches
         );
 
+        const ensureActiveVideoLoaded = (video) => {
+            if (!video) return;
+            const deferredSrc = video.dataset?.videoSrc;
+            if (deferredSrc && !video.getAttribute?.('src') && !video.src) {
+                if (typeof video.setAttribute === 'function') {
+                    video.setAttribute('src', deferredSrc);
+                } else {
+                    video.src = deferredSrc;
+                }
+                delete video.dataset.videoSrc;
+                try { video.load?.(); } catch { /* ignore */ }
+            }
+        };
+
         const syncActiveMedia = () => {
             slides.forEach((slide, index) => {
                 const video = slide.querySelector?.('video[data-carousel-video]');
                 if (!video) return;
                 if (index === activeIndex && !doc.hidden && inViewport && homeVisible && !reducedMotionQuery?.matches) {
+                    ensureActiveVideoLoaded(video);
                     try { video.play?.()?.catch?.(() => {}); } catch { /* autoplay blocked */ }
                 } else {
                     try { video.pause?.(); } catch { /* ignore */ }
