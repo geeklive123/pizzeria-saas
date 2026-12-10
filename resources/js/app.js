@@ -2,6 +2,7 @@ import './dynamic-qr';
 import './financial-recovery';
 import './dynamic-qr-notifications';
 import './bank-qr-diagnostic';
+import './online-order-detail';
 
 const sidebar = document.querySelector('#sidebar');
 const backdrop = document.querySelector('#sidebar-backdrop');
