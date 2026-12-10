@@ -3916,6 +3916,882 @@ body[data-storefront-page="checkout"] [data-floating-cart] {
     }
 }
 
+/* ==========================================================================
+   FRONTEND006 — Diseño comercial de pago QR, verificación y confirmación
+   ========================================================================== */
+
+body:has([data-online-qr]:not([hidden])) {
+    overflow: hidden;
+}
+body:has([data-online-qr]:not([hidden])) [data-floating-cart],
+body:has([data-payment-success]:not([hidden])) [data-floating-cart],
+body[data-storefront-page="confirmation"] [data-floating-cart] {
+    display: none !important;
+}
+
+@keyframes qrSpinnerRotate {
+    to { transform: rotate(360deg); }
+}
+
+.payment-overlay[data-online-qr]:not([hidden]),
+.qr-confirmed-overlay[data-payment-success]:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(24, 19, 16, .66);
+    backdrop-filter: blur(2.5px);
+    overflow-y: auto;
+}
+
+.qr-confirmation-page {
+    min-height: calc(100dvh - 130px);
+    padding: 36px 0 64px;
+    background: radial-gradient(circle at 50% 0%, #EFEAE2 0%, #E5DFD6 100%);
+    display: flex;
+    align-items: center;
+}
+.qr-confirmation-shell {
+    display: flex;
+    justify-content: center;
+}
+.qr-confirmation-stage {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
+.payment-modal.qr-modal-card {
+    position: relative;
+    width: min(432px, 100%);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(33, 27, 24, .18) transparent;
+    margin: 0 auto;
+    padding: 20px 22px 16px;
+    border: 1px solid #EAE3DA;
+    border-radius: 20px;
+    background: #FFFFFF;
+    box-shadow: 0 22px 54px rgba(20, 15, 12, .26);
+    text-align: center;
+}
+.payment-modal.qr-modal-card::-webkit-scrollbar {
+    width: 5px;
+}
+.payment-modal.qr-modal-card::-webkit-scrollbar-thumb {
+    background: rgba(33, 27, 24, .18);
+    border-radius: 99px;
+}
+.qr-confirmation-page .payment-modal.qr-modal-card {
+    max-height: none;
+    overflow-y: visible;
+    box-shadow: 0 18px 46px rgba(33, 27, 24, .14);
+}
+.payment-modal.qr-modal-card[hidden] {
+    display: none !important;
+}
+
+.qr-modal-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #F4F0EA;
+    color: #3D3430;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .15s ease, color .15s ease;
+}
+.qr-modal-close:hover {
+    background: #FBE4E5;
+    color: var(--red);
+}
+
+/* Stage visibility control inside [data-online-qr] */
+[data-online-qr] .qr-stage-panel {
+    display: none;
+}
+[data-online-qr][data-qr-stage="qr"] .qr-stage-pay,
+[data-online-qr][data-qr-stage="verifying"] .qr-stage-verify,
+[data-online-qr][data-qr-stage="incident"] .qr-stage-incident {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+/* ESTADO 01: Pagar con QR */
+.qr-recovered-chip {
+    align-self: center;
+    margin-bottom: 8px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: #EAF8EE;
+    border: 1px solid #C5E8D0;
+    color: #187944;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .02em;
+}
+.qr-recovered-chip[hidden] {
+    display: none !important;
+}
+
+.qr-pay-header {
+    padding: 0 18px;
+}
+.qr-pay-heading-row {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+.qr-pay-title-icon {
+    color: var(--red);
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+}
+.qr-pay-title {
+    margin: 0;
+    color: var(--red);
+    font-size: 23px;
+    font-weight: 900;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+}
+.qr-pay-lead {
+    margin: 7px 0 0;
+    color: #4A403B;
+    font-size: 13.5px;
+    line-height: 1.42;
+}
+
+.qr-code-frame {
+    align-self: center;
+    margin: 10px auto 6px;
+    padding: 10px;
+    border: 1.5px solid #EAE3DA;
+    border-radius: 16px;
+    background: #FFFFFF;
+    box-shadow: 0 6px 18px rgba(33, 27, 24, .06);
+    display: inline-grid;
+    place-items: center;
+}
+.payment-modal .qr-bank-image {
+    width: min(198px, 54vw);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    margin: 0;
+    display: block;
+    background: #FFFFFF;
+    image-rendering: pixelated;
+    object-fit: contain;
+}
+
+.qr-code-utility-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.qr-validity-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #F5F2EC;
+    color: #5C514B;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+.qr-validity-tag:empty {
+    display: none;
+}
+.qr-download-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border: 1px solid #E4DDD4;
+    border-radius: 999px;
+    background: #FFFFFF;
+    color: var(--red);
+    font-size: 11.5px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: border-color .14s ease, background .14s ease;
+}
+.qr-download-link:hover {
+    border-color: var(--red);
+    background: #FDF3F3;
+}
+
+.qr-amount-summary-box {
+    padding: 12px 15px;
+    border-radius: 13px;
+    background: #F6F4F0;
+    border: 1px solid #ECE5DC;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.qr-amount-main-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+.qr-amount-main-row > span {
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 800;
+}
+.qr-amount-main-row .payment-amount {
+    color: var(--red);
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+}
+
+.qr-order-number-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid #E7E0D7;
+    color: #4D433E;
+    font-size: 13px;
+}
+.qr-order-number-row[hidden] {
+    display: none !important;
+}
+.qr-order-number-row strong {
+    color: var(--ink);
+    font-weight: 800;
+}
+.qr-copy-order-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #E0D8CE;
+    border-radius: 7px;
+    background: #FFFFFF;
+    color: #5C514B;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    transition: border-color .14s ease, color .14s ease, background .14s ease;
+}
+.qr-copy-order-btn:hover,
+.qr-copy-order-btn.is-copied {
+    border-color: var(--red);
+    color: var(--red);
+    background: #FDF3F3;
+}
+
+.qr-how-to-box {
+    margin-top: 10px;
+    padding: 11px 13px;
+    border-radius: 13px;
+    background: #FDF3F3;
+    border: 1px solid #F5D6D8;
+    text-align: left;
+}
+.qr-how-to-title {
+    margin: 0 0 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--red);
+    font-size: 13.5px;
+    font-weight: 800;
+}
+.qr-how-to-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.qr-how-to-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+}
+.qr-step-num {
+    width: 19px;
+    height: 19px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: var(--red);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+}
+.qr-step-content {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--ink);
+    font-size: 12.5px;
+    line-height: 1.4;
+    font-weight: 600;
+}
+.qr-bank-warning {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: #FFF9EB;
+    border: 1px solid #E7C26B;
+    color: #5B3806;
+    font-size: 11.8px;
+    font-weight: 600;
+    line-height: 1.38;
+}
+.qr-bank-warning strong {
+    color: #870D15;
+    font-weight: 800;
+}
+
+.qr-pay-actions {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.qr-switch-verify-btn {
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #C31620 0%, #A30E17 100%);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 5px 14px rgba(181, 18, 27, .2);
+    transition: filter .14s ease, transform .14s ease;
+}
+.qr-switch-verify-btn:hover {
+    filter: brightness(.96);
+    transform: translateY(-1px);
+}
+.qr-outline-close-btn {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 14px;
+    border: 1.5px solid #D9B4B7;
+    border-radius: 10px;
+    background: #FFFFFF;
+    color: var(--red);
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .14s ease, border-color .14s ease;
+}
+.qr-outline-close-btn:hover {
+    border-color: var(--red);
+    background: #FDF3F3;
+}
+
+/* ESTADO 02: Verificando tu pago */
+.qr-verify-spinner-wrap {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    margin: 6px auto 14px;
+    display: grid;
+    place-items: center;
+}
+.qr-verify-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 5px solid #F9DDDF;
+    border-top-color: var(--red);
+    border-right-color: var(--red);
+    animation: qrSpinnerRotate 1.15s linear infinite;
+}
+.qr-verify-card-icon {
+    color: var(--red);
+    display: inline-grid;
+    place-items: center;
+}
+
+.qr-verify-title,
+.qr-incident-title {
+    margin: 0;
+    color: var(--red);
+    font-size: 23px;
+    font-weight: 900;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+}
+.qr-verify-lead,
+.qr-incident-lead {
+    margin: 7px 0 0;
+    color: #4A403B;
+    font-size: 13.8px;
+    line-height: 1.45;
+}
+
+.qr-timeline-card {
+    margin-top: 16px;
+    padding: 15px 16px;
+    border-radius: 14px;
+    background: #F7F5F2;
+    border: 1px solid #ECE5DC;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    text-align: left;
+}
+.qr-timeline-step {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+.qr-timeline-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 26px;
+    bottom: -16px;
+    width: 2px;
+    background: #E0D8CE;
+}
+.qr-timeline-step.is-done:not(:last-child)::after {
+    background: #A7DFBE;
+}
+
+.qr-timeline-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 900;
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
+}
+.qr-timeline-step.is-done .qr-timeline-dot {
+    background: #22A95B;
+    color: #FFFFFF;
+}
+.qr-timeline-step.is-active .qr-timeline-dot.is-spinner {
+    background: #FFFFFF;
+    border: 2.5px solid #F4D2D4;
+    border-top-color: var(--red);
+    border-right-color: var(--red);
+    animation: qrSpinnerRotate 1s linear infinite;
+}
+.qr-timeline-step.is-pending .qr-timeline-dot {
+    background: #FFFFFF;
+    border: 2px solid #CFC7BD;
+}
+.qr-timeline-step.is-warning .qr-timeline-dot {
+    background: #D97706;
+    color: #FFFFFF;
+}
+
+.qr-timeline-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.qr-timeline-copy strong {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.25;
+}
+.qr-timeline-step.is-active .qr-timeline-copy strong {
+    color: var(--red);
+}
+.qr-timeline-step.is-warning .qr-timeline-copy strong {
+    color: #B45309;
+}
+.qr-timeline-copy small {
+    color: #655953;
+    font-size: 12px;
+    line-height: 1.38;
+}
+
+.qr-keep-open-notice {
+    margin-top: 14px;
+    padding: 12px 13px;
+    border-radius: 12px;
+    background: #EBF4FF;
+    border: 1px solid #C8DEF9;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    text-align: left;
+}
+.qr-keep-open-notice.is-amber {
+    background: #FFF8EB;
+    border-color: #F0D290;
+}
+.qr-keep-open-icon {
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    border-radius: 50%;
+    border: 1.8px solid #1E64B7;
+    color: #1E64B7;
+    font-size: 12px;
+    font-weight: 900;
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+}
+.qr-keep-open-notice.is-amber .qr-keep-open-icon {
+    border-color: #B45309;
+    color: #B45309;
+}
+.qr-keep-open-notice p {
+    margin: 0;
+    color: #19457A;
+    font-size: 12.2px;
+    font-weight: 600;
+    line-height: 1.42;
+}
+.qr-keep-open-notice.is-amber p {
+    color: #6B3C07;
+}
+
+.qr-return-qr-btn {
+    margin-top: 12px;
+    padding: 8px 14px;
+    border: 1px solid #E2DAD0;
+    border-radius: 999px;
+    background: #FAF8F5;
+    color: var(--red);
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    align-self: center;
+}
+.qr-return-qr-btn:hover {
+    border-color: var(--red);
+    background: #FDF3F3;
+}
+.qr-return-qr-btn[hidden] {
+    display: none !important;
+}
+
+/* Additional Incident / Review State */
+.qr-incident-icon-wrap {
+    width: 66px;
+    height: 66px;
+    margin: 4px auto 12px;
+    border-radius: 50%;
+    background: #FEF3C7;
+    color: #B45309;
+    display: grid;
+    place-items: center;
+}
+
+/* Shared Footer of QR Modal */
+.qr-modal-shared-foot {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #F0EBE4;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.qr-live-status {
+    margin: 0;
+    color: #5E524C;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+.qr-live-status:empty {
+    display: none;
+}
+[data-online-qr][data-qr-stage="incident"] .qr-live-status {
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: #FDF2F2;
+    border: 1px solid #F3CFD1;
+    color: var(--red-dark);
+}
+
+.qr-check-status-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #C31620 0%, #A30E17 100%);
+    color: #FFFFFF;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(181, 18, 27, .22);
+}
+.qr-check-status-btn:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+.qr-check-status-btn[hidden] {
+    display: none !important;
+}
+
+.qr-snapshot-details {
+    text-align: left;
+    border-radius: 10px;
+    background: #FAF8F5;
+    border: 1px solid #ECE5DC;
+    padding: 7px 11px;
+    font-size: 12px;
+}
+.qr-snapshot-details summary {
+    cursor: pointer;
+    color: #4D433E;
+    font-weight: 700;
+}
+.qr-snapshot-content {
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px solid #EAE3DA;
+    color: #5C514B;
+    font-size: 11.8px;
+    line-height: 1.45;
+}
+.qr-snapshot-content p {
+    margin: 3px 0;
+}
+[data-online-qr][data-qr-stage="qr"] .qr-safe-close-note {
+    display: none;
+}
+.qr-safe-close-note {
+    margin: 0;
+    font-size: 11px;
+}
+
+/* ESTADO 03: ¡Pedido confirmado! */
+.qr-confirmed-hero {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 6px auto 14px;
+}
+.qr-confirmed-badge {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: #22A95B;
+    color: #FFFFFF;
+    display: inline-grid;
+    place-items: center;
+    box-shadow: 0 10px 24px rgba(34, 169, 91, .28);
+}
+.qr-confirmed-rays {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.qr-confirmed-rays i {
+    display: block;
+    width: 11px;
+    height: 3px;
+    border-radius: 99px;
+    background: #3CC072;
+}
+.qr-confirmed-rays.is-left i:nth-child(1) { transform: rotate(24deg) translateX(2px); }
+.qr-confirmed-rays.is-left i:nth-child(3) { transform: rotate(-24deg) translateX(2px); }
+.qr-confirmed-rays.is-right i:nth-child(1) { transform: rotate(-24deg) translateX(-2px); }
+.qr-confirmed-rays.is-right i:nth-child(3) { transform: rotate(24deg) translateX(-2px); }
+
+.qr-confirmed-title {
+    margin: 0;
+    color: #19874B;
+    font-size: 25px;
+    font-weight: 900;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+}
+.qr-confirmed-subtitle {
+    margin: 7px 0 0;
+    color: #463C38;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+.qr-confirmed-summary {
+    margin-top: 18px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    background: #F7F5F2;
+    border: 1px solid #ECE5DC;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.qr-confirmed-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+}
+.qr-confirmed-row + .qr-confirmed-row {
+    padding-top: 11px;
+    border-top: 1px solid #EAE3DA;
+}
+.qr-confirmed-row-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: #4D433E;
+    font-weight: 600;
+}
+.qr-confirmed-row-label svg {
+    color: var(--red);
+    flex: 0 0 auto;
+}
+.qr-confirmed-row strong {
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 900;
+    text-align: right;
+}
+
+.qr-confirmed-items-details {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 11px;
+    background: #FAF8F5;
+    border: 1px solid #ECE5DC;
+    text-align: left;
+    font-size: 12.5px;
+}
+.qr-confirmed-items-details summary {
+    cursor: pointer;
+    color: #4D433E;
+    font-weight: 700;
+}
+.qr-confirmed-items-list {
+    margin: 8px 0 0;
+    padding-left: 18px;
+    color: #5C514B;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.qr-whatsapp-notice {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 13px;
+    background: #EAF8EE;
+    border: 1px solid #CBEAD4;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    text-align: left;
+}
+.qr-whatsapp-icon {
+    color: #1FA855;
+    display: inline-grid;
+    place-items: center;
+    margin-top: 1px;
+    flex: 0 0 auto;
+}
+.qr-whatsapp-notice p {
+    margin: 0;
+    color: #164E2E;
+    font-size: 12.4px;
+    font-weight: 600;
+    line-height: 1.42;
+}
+
+.qr-confirmed-cta {
+    margin-top: 16px;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 20px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #C31620 0%, #A30E17 100%);
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 800;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    box-shadow: 0 8px 20px rgba(181, 18, 27, .24);
+    transition: transform .14s ease, filter .14s ease;
+}
+.qr-confirmed-cta:hover {
+    color: #FFFFFF;
+    filter: brightness(.96);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 639px) {
+    .payment-overlay[data-online-qr]:not([hidden]),
+    .qr-confirmed-overlay[data-payment-success]:not([hidden]) {
+        padding: 10px;
+    }
+    .qr-confirmation-page {
+        padding: 18px 0 40px;
+    }
+    .payment-modal.qr-modal-card {
+        width: 100%;
+        max-height: calc(100dvh - 20px);
+        padding: 20px 16px 16px;
+        border-radius: 18px;
+    }
+    .qr-pay-header {
+        padding: 0 24px 0 4px;
+    }
+    .qr-pay-title,
+    .qr-verify-title,
+    .qr-incident-title {
+        font-size: 20.5px;
+    }
+    .qr-confirmed-title {
+        font-size: 22.5px;
+    }
+    .payment-modal .qr-bank-image {
+        width: min(204px, 60vw);
+    }
+    .qr-amount-main-row .payment-amount {
+        font-size: 20px;
+    }
+    .qr-how-to-box {
+        padding: 11px 12px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         scroll-behavior: auto !important;

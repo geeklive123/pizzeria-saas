@@ -1755,9 +1755,308 @@ export function initCheckoutAndCartUI(doc = document, win = window) {
     }, true);
 }
 
+export function initQrAndConfirmationUI(doc = document, win = window) {
+    if (!doc || doc.__storefrontQrUiReady) return;
+    doc.__storefrontQrUiReady = true;
+
+    const formatConfirmedMode = (raw) => {
+        const cleaned = String(raw ?? '').replace(/^(?:Modalidad|Entrega)\s*:\s*/i, '').trim();
+        if (!cleaned) return '—';
+        if (/recojo|recoger|local|tienda/i.test(cleaned)) return 'Recoger en tienda';
+        if (/delivery/i.test(cleaned)) return 'Delivery';
+        return cleaned;
+    };
+
+    const formatConfirmedOrder = (raw) => {
+        const cleaned = String(raw ?? '').replace(/^Pedido\s+/i, '').trim();
+        if (!cleaned) return '—';
+        return cleaned.replace(/^#/, '');
+    };
+
+    const formatConfirmedAmount = (raw) => {
+        const cleaned = String(raw ?? '').replace(/^Importe pagado\s*:\s*/i, '').trim();
+        const match = cleaned.match(/^(?:Bs\.?\s*)?(\d+)(?:[.,](\d{1,2}))?$/);
+        if (!match) return cleaned || '—';
+        return `Bs ${match[1]}.${(match[2] ?? '').padEnd(2, '0')}`;
+    };
+
+    // 1. Confirmation page ([data-final-confirmation]) — Estado 03 exclusively after server verification
+    const finalPage = doc.querySelector?.('[data-final-confirmation]');
+    if (finalPage) {
+        const finalStatus = finalPage.querySelector?.('[data-final-status]');
+        const finalOrder = finalPage.querySelector?.('[data-final-order]');
+        const finalAmount = finalPage.querySelector?.('[data-final-amount]');
+        const finalMode = finalPage.querySelector?.('[data-final-mode]');
+        const verifyingView = finalPage.querySelector?.('[data-final-verifying-view]');
+        const confirmedView = finalPage.querySelector?.('[data-final-confirmed-view]');
+        const errorView = finalPage.querySelector?.('[data-final-error-view]');
+        const errorMsgNode = finalPage.querySelector?.('[data-final-error-message]');
+        const cleanOrderNode = finalPage.querySelector?.('[data-final-order-clean]');
+        const cleanAmountNode = finalPage.querySelector?.('[data-final-amount-clean]');
+        const cleanModeNode = finalPage.querySelector?.('[data-final-mode-clean]');
+
+        const syncFinalConfirmationState = () => {
+            const statusText = String(finalStatus?.textContent ?? '').trim();
+            const orderText = String(finalOrder?.textContent ?? '').trim();
+
+            if (statusText === 'Pago confirmado y pedido recibido.' && orderText !== '') {
+                if (cleanOrderNode) cleanOrderNode.textContent = formatConfirmedOrder(orderText);
+                if (cleanAmountNode) cleanAmountNode.textContent = formatConfirmedAmount(finalAmount?.textContent);
+                if (cleanModeNode) cleanModeNode.textContent = formatConfirmedMode(finalMode?.textContent);
+                if (finalPage.dataset) finalPage.dataset.confirmationState = 'confirmed';
+                if (verifyingView) verifyingView.hidden = true;
+                if (errorView) errorView.hidden = true;
+                if (confirmedView) confirmedView.hidden = false;
+                return;
+            }
+
+            const isError = /no encontramos|no pudimos verificar/i.test(statusText);
+            if (isError) {
+                if (errorMsgNode) errorMsgNode.textContent = statusText;
+                if (finalPage.dataset) finalPage.dataset.confirmationState = 'error';
+                if (verifyingView) verifyingView.hidden = true;
+                if (confirmedView) confirmedView.hidden = true;
+                if (errorView) errorView.hidden = false;
+                return;
+            }
+
+            if (finalPage.dataset) finalPage.dataset.confirmationState = 'verifying';
+            if (verifyingView) verifyingView.hidden = false;
+            if (confirmedView) confirmedView.hidden = true;
+            if (errorView) errorView.hidden = true;
+        };
+
+        if (typeof win.MutationObserver === 'function') {
+            [finalStatus, finalOrder, finalAmount, finalMode].filter(Boolean).forEach((el) => {
+                const obs = new win.MutationObserver(syncFinalConfirmationState);
+                obs.observe(el, { childList: true, characterData: true, subtree: true });
+            });
+        }
+        syncFinalConfirmationState();
+    }
+
+    // 2. Inline Checkout Payment Success fallback ([data-payment-success])
+    const paymentSuccess = doc.querySelector?.('[data-payment-success]');
+    if (paymentSuccess) {
+        const payOrder = paymentSuccess.querySelector?.('[data-payment-order]');
+        const payAmount = paymentSuccess.querySelector?.('[data-payment-amount]');
+        const payMode = paymentSuccess.querySelector?.('[data-payment-fulfillment]');
+        const outOrder = paymentSuccess.querySelector?.('[data-confirmed-order-val]');
+        const outAmount = paymentSuccess.querySelector?.('[data-confirmed-amount-val]');
+        const outMode = paymentSuccess.querySelector?.('[data-confirmed-mode-val]');
+
+        const syncInlineSuccess = () => {
+            const nextOrder = formatConfirmedOrder(payOrder?.textContent);
+            const nextAmount = formatConfirmedAmount(payAmount?.textContent);
+            const nextMode = formatConfirmedMode(payMode?.textContent);
+            if (outOrder && outOrder.textContent !== nextOrder) outOrder.textContent = nextOrder;
+            if (outAmount && outAmount.textContent !== nextAmount) outAmount.textContent = nextAmount;
+            if (outMode && outMode.textContent !== nextMode) outMode.textContent = nextMode;
+        };
+
+        if (typeof win.MutationObserver === 'function') {
+            [payOrder, payAmount, payMode].filter(Boolean).forEach((el) => {
+                const obs = new win.MutationObserver(syncInlineSuccess);
+                obs.observe(el, { childList: true, characterData: true, subtree: true });
+            });
+            const visObs = new win.MutationObserver(syncInlineSuccess);
+            visObs.observe(paymentSuccess, { attributes: true, attributeFilter: ['hidden'] });
+        }
+        syncInlineSuccess();
+    }
+
+    // 3. Multi-Stage QR Payment Modal ([data-online-qr]) — Estado 01, Estado 02 & Incident States
+    const qrOverlay = doc.querySelector?.('[data-online-qr]');
+    if (!qrOverlay) return;
+
+    const qrImage = qrOverlay.querySelector?.('[data-online-qr-image]');
+    const qrStatus = qrOverlay.querySelector?.('[data-online-qr-status]');
+    const qrTime = qrOverlay.querySelector?.('[data-online-qr-time]');
+    const qrOrder = qrOverlay.querySelector?.('[data-online-qr-order]');
+    const qrAmount = qrOverlay.querySelector?.('[data-online-qr-amount]');
+    const qrCheck = qrOverlay.querySelector?.('[data-online-qr-check]');
+    const qrClose = qrOverlay.querySelector?.('[data-online-qr-close]');
+    const qrReopen = doc.querySelector?.('[data-online-qr-reopen]');
+
+    const orderRow = qrOverlay.querySelector?.('[data-qr-order-row]');
+    const orderNumNode = qrOverlay.querySelector?.('[data-qr-order-number]');
+    const copyOrderBtn = qrOverlay.querySelector?.('[data-qr-copy-order]');
+    const recoveredChip = qrOverlay.querySelector?.('[data-qr-recovered-chip]');
+    const switchVerifyBtn = qrOverlay.querySelector?.('[data-qr-switch-verifying]');
+    const secondaryCloseBtn = qrOverlay.querySelector?.('[data-qr-secondary-close]');
+    const backToCodeBtn = qrOverlay.querySelector?.('[data-qr-back-to-code]');
+
+    const verifyTitleNode = qrOverlay.querySelector?.('[data-qr-verify-title]');
+    const verifyLeadNode = qrOverlay.querySelector?.('[data-qr-verify-lead]');
+    const stepOrderLabel = qrOverlay.querySelector?.('[data-qr-step-order-label]');
+    const stepActiveTitle = qrOverlay.querySelector?.('[data-qr-step-active-title]');
+    const stepActiveDesc = qrOverlay.querySelector?.('[data-qr-step-active-desc]');
+
+    const incidentTitleNode = qrOverlay.querySelector?.('[data-qr-incident-title]');
+    const incidentLeadNode = qrOverlay.querySelector?.('[data-qr-incident-lead]');
+    const incidentOrderLabel = qrOverlay.querySelector?.('[data-qr-incident-order-label]');
+    const incidentStepTitle = qrOverlay.querySelector?.('[data-qr-incident-step-title]');
+    const incidentStepDesc = qrOverlay.querySelector?.('[data-qr-incident-step-desc]');
+
+    let manualVerifyView = false;
+    let recoveredSessionFlag = false;
+
+    const extractOrderNumber = () => {
+        const raw = String(qrOrder?.textContent ?? '').trim();
+        if (!raw) return '';
+        const head = raw.split(' - ')[0].trim();
+        return head.replace(/^#/, '');
+    };
+
+    const syncQrModalStage = () => {
+        const statusText = String(qrStatus?.textContent ?? '').trim();
+        const timeText = String(qrTime?.textContent ?? '').trim();
+        const hasQrImage = Boolean(qrImage && !qrImage.hidden && qrImage.getAttribute?.('src'));
+        const isCheckInFlight = Boolean(qrCheck && !qrCheck.hidden && qrCheck.disabled && !(Number(qrCheck.dataset?.retryUntil || 0) > Date.now()));
+        const orderCode = extractOrderNumber();
+
+        // Normalize Bs XX.XX display on [data-online-qr-amount] without altering numeric value
+        if (qrAmount) {
+            const rawAmt = String(qrAmount.textContent ?? '').trim();
+            const m = rawAmt.match(/^Bs\s+(\d+)(?:[.,](\d{1,2}))?$/);
+            if (m) {
+                const formatted = `Bs ${m[1]}.${(m[2] ?? '').padEnd(2, '0')}`;
+                if (qrAmount.textContent !== formatted) qrAmount.textContent = formatted;
+            }
+        }
+
+        // Order number synchronization across stages (hidden when not yet provided by backend)
+        if (orderRow) orderRow.hidden = !orderCode;
+        if (orderNumNode && orderNumNode.textContent !== orderCode) orderNumNode.textContent = orderCode;
+        const stepOrderText = orderCode ? `N.° ${orderCode}` : 'Registrado en el sistema';
+        if (stepOrderLabel && stepOrderLabel.textContent !== stepOrderText) stepOrderLabel.textContent = stepOrderText;
+        if (incidentOrderLabel && incidentOrderLabel.textContent !== stepOrderText) incidentOrderLabel.textContent = stepOrderText;
+
+        if (/consultando el pago anterior|hay un pago anterior pendiente/i.test(statusText)) {
+            recoveredSessionFlag = true;
+        }
+        if (statusText === 'Generando tu QR') {
+            manualVerifyView = false;
+            recoveredSessionFlag = false;
+        }
+        if (recoveredChip) {
+            recoveredChip.hidden = !(recoveredSessionFlag && hasQrImage);
+        }
+
+        let stage = 'verifying';
+
+        if (statusText === 'Generando tu QR') {
+            stage = 'generating';
+            if (verifyTitleNode) verifyTitleNode.textContent = 'Generando tu código QR';
+            if (verifyLeadNode) verifyLeadNode.textContent = 'Estamos preparando tu código QR con la entidad bancaria.';
+            if (stepActiveTitle) stepActiveTitle.textContent = 'Generando código QR';
+            if (stepActiveDesc) stepActiveDesc.textContent = 'Reservando tu pedido y solicitando el QR bancario.';
+        } else if (timeText === 'QR vencido' || /qr vencido/i.test(statusText)) {
+            stage = 'expired';
+            if (incidentTitleNode) incidentTitleNode.textContent = 'Código QR vencido';
+            if (incidentLeadNode) incidentLeadNode.textContent = 'La vigencia de este código QR finalizó, pero el vencimiento no confirma su cancelación.';
+            if (incidentStepTitle) incidentStepTitle.textContent = 'Verificación obligatoria';
+            if (incidentStepDesc) incidentStepDesc.textContent = 'Consulta el estado del pago antes de continuar.';
+        } else if (/consultando el pago anterior/i.test(statusText) || (isCheckInFlight && !hasQrImage)) {
+            stage = 'verifying';
+            if (verifyTitleNode) verifyTitleNode.textContent = 'Verificando tu pago';
+            if (verifyLeadNode) verifyLeadNode.textContent = 'Estamos verificando tu pago con el banco.';
+            if (stepActiveTitle) stepActiveTitle.textContent = 'Verificando el pago';
+            if (stepActiveDesc) stepActiveDesc.textContent = 'Consultando confirmación con la entidad bancaria.';
+        } else if (!hasQrImage && /no pudimos comprobar|demasiadas consultas|no se pudo consultar|error temporal recuperable|no se pudo confirmar la emisi/i.test(statusText)) {
+            stage = 'comm_error';
+            if (incidentTitleNode) incidentTitleNode.textContent = 'Problema temporal de comunicación';
+            if (incidentLeadNode) incidentLeadNode.textContent = 'No pudimos comunicarnos temporalmente para verificar el estado. Esto no significa un pago rechazado.';
+            if (incidentStepTitle) incidentStepTitle.textContent = 'Reintento de consulta disponible';
+            if (incidentStepDesc) incidentStepDesc.textContent = 'Comprueba tu conexión y verifica el estado del pago.';
+        } else if (!hasQrImage && /requiere revisi|pendiente de revisi|verificar la autorizaci|cambi|generaste un qr antes/i.test(statusText)) {
+            stage = 'review';
+            if (incidentTitleNode) incidentTitleNode.textContent = 'Pago en revisión bancaria';
+            if (incidentLeadNode) incidentLeadNode.textContent = 'Esta operación requiere revisión para proteger tu pago y evitar cobros duplicados.';
+            if (incidentStepTitle) incidentStepTitle.textContent = 'Pago en revisión bancaria';
+            if (incidentStepDesc) incidentStepDesc.textContent = 'Consulta el estado o contacta al restaurante indicando tu pedido.';
+        } else if (hasQrImage) {
+            if (manualVerifyView) {
+                stage = 'verifying';
+                if (verifyTitleNode) verifyTitleNode.textContent = 'Verificando tu pago';
+                if (verifyLeadNode) verifyLeadNode.textContent = 'Estamos verificando tu pago con el banco.';
+                if (stepActiveTitle) stepActiveTitle.textContent = 'Verificando el pago';
+                if (stepActiveDesc) stepActiveDesc.textContent = 'Esperando la confirmación automática del banco.';
+            } else {
+                stage = 'qr';
+            }
+        } else {
+            stage = 'verifying';
+            if (verifyTitleNode) verifyTitleNode.textContent = 'Verificando tu pago';
+            if (verifyLeadNode) verifyLeadNode.textContent = 'Estamos verificando tu pago con el banco.';
+            if (stepActiveTitle) stepActiveTitle.textContent = 'Verificando el pago';
+            if (stepActiveDesc) stepActiveDesc.textContent = 'Consultando confirmación con la entidad bancaria.';
+        }
+
+        if (backToCodeBtn) {
+            backToCodeBtn.hidden = !(stage === 'verifying' && hasQrImage);
+        }
+
+        const cssStage = stage === 'generating'
+            ? 'verifying'
+            : (['review', 'expired', 'comm_error'].includes(stage) ? 'incident' : stage);
+
+        if (qrOverlay.dataset && qrOverlay.dataset.qrStage !== cssStage) {
+            qrOverlay.dataset.qrStage = cssStage;
+        }
+        if (qrOverlay.dataset && qrOverlay.dataset.qrSubstage !== stage) {
+            qrOverlay.dataset.qrSubstage = stage;
+        }
+    };
+
+    switchVerifyBtn?.addEventListener?.('click', () => {
+        manualVerifyView = true;
+        syncQrModalStage();
+    });
+
+    backToCodeBtn?.addEventListener?.('click', () => {
+        manualVerifyView = false;
+        syncQrModalStage();
+    });
+
+    secondaryCloseBtn?.addEventListener?.('click', () => {
+        qrClose?.click?.();
+    });
+
+    qrReopen?.addEventListener?.('click', () => {
+        manualVerifyView = false;
+        syncQrModalStage();
+    });
+
+    copyOrderBtn?.addEventListener?.('click', () => {
+        const code = extractOrderNumber();
+        if (!code) return;
+        try {
+            win.navigator?.clipboard?.writeText?.(code);
+            copyOrderBtn.classList?.add('is-copied');
+            win.setTimeout?.(() => copyOrderBtn.classList?.remove('is-copied'), 1400);
+        } catch { /* ignore clipboard permission limitations */ }
+    });
+
+    if (typeof win.MutationObserver === 'function') {
+        [qrImage, qrCheck].filter(Boolean).forEach((el) => {
+            const attrObs = new win.MutationObserver(syncQrModalStage);
+            attrObs.observe(el, { attributes: true, attributeFilter: ['hidden', 'src', 'disabled', 'data-retry-until'] });
+        });
+        [qrStatus, qrTime, qrOrder, qrAmount].filter(Boolean).forEach((el) => {
+            const textObs = new win.MutationObserver(syncQrModalStage);
+            textObs.observe(el, { childList: true, characterData: true, subtree: true });
+        });
+        const overlayObs = new win.MutationObserver(syncQrModalStage);
+        overlayObs.observe(qrOverlay, { attributes: true, attributeFilter: ['hidden'] });
+    }
+    syncQrModalStage();
+}
+
 export function initStorefrontCatalog(doc = document, win = window) {
     initPizzaConfiguratorUI(doc, win);
     initCheckoutAndCartUI(doc, win);
+    initQrAndConfirmationUI(doc, win);
 
     const root = doc.querySelector('[data-storefront-catalog-root]');
     if (root?.dataset?.catalogUiReady === 'true') return;

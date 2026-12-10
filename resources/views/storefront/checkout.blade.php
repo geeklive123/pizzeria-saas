@@ -516,13 +516,82 @@
             </div>
         </form>
 
-        <section class="payment-success" data-payment-success role="status" tabindex="-1" hidden>
-            <span class="eyebrow">Pago confirmado</span>
-            <h1>¡Gracias por tu pedido!</h1>
-            <p data-payment-order></p>
-            <p data-payment-amount></p>
-            <p data-payment-fulfillment></p>
-            <a class="button button-primary" href="{{ route('storefront.menu') }}">Volver al menú</a>
+        <section class="payment-success qr-confirmed-overlay" data-payment-success role="status" tabindex="-1" hidden>
+            <div class="payment-modal qr-modal-card is-confirmed-card">
+                <a class="payment-close qr-modal-close" href="{{ route('storefront.home') }}" aria-label="Volver a la tienda">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 6 6 18M6 6l12 12"/>
+                    </svg>
+                </a>
+
+                <div class="qr-confirmed-hero" aria-hidden="true">
+                    <span class="qr-confirmed-rays is-left"><i></i><i></i><i></i></span>
+                    <span class="qr-confirmed-badge">
+                        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12.5l4.5 4.5L19 7.5"/>
+                        </svg>
+                    </span>
+                    <span class="qr-confirmed-rays is-right"><i></i><i></i><i></i></span>
+                </div>
+
+                <h1 class="qr-confirmed-title">¡Pedido confirmado!</h1>
+                <p class="qr-confirmed-subtitle">Tu pago fue recibido correctamente.</p>
+
+                <div class="qr-confirmed-summary">
+                    <div class="qr-confirmed-row">
+                        <span class="qr-confirmed-row-label">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M6 3h12a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2-3-2V4a1 1 0 0 1 1-1Z"/>
+                                <path d="M9 8h6M9 12h6"/>
+                            </svg>
+                            <span>Pedido N.°</span>
+                        </span>
+                        <strong data-confirmed-order-val>—</strong>
+                    </div>
+
+                    <div class="qr-confirmed-row">
+                        <span class="qr-confirmed-row-label">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="2" y="5" width="20" height="14" rx="2.5"/>
+                                <path d="M2 10h20M6 15h4"/>
+                            </svg>
+                            <span>Total pagado</span>
+                        </span>
+                        <strong data-confirmed-amount-val>—</strong>
+                    </div>
+
+                    <div class="qr-confirmed-row">
+                        <span class="qr-confirmed-row-label">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="6.5" cy="17.5" r="2.5"/>
+                                <circle cx="17.5" cy="17.5" r="2.5"/>
+                                <path d="M9 17.5h6M14 7h3l2.5 5.5v5H19M4 17.5H3v-4a2 2 0 0 1 2-2h6l2-4.5h3"/>
+                            </svg>
+                            <span>Entrega</span>
+                        </span>
+                        <strong data-confirmed-mode-val>—</strong>
+                    </div>
+                </div>
+
+                <p class="sr-only" data-payment-order></p>
+                <p class="sr-only" data-payment-amount></p>
+                <p class="sr-only" data-payment-fulfillment></p>
+
+                <div class="qr-whatsapp-notice">
+                    <span class="qr-whatsapp-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.2a8.5 8.5 0 1 1 15.6-4.5Z"/>
+                            <path d="M9.5 9.2c.2-.5.4-.5.7-.5h.5c.2 0 .4.1.5.4l.7 1.6c.1.2.1.4 0 .6l-.4.5c-.2.2-.2.3 0 .6.4.7 1.1 1.4 2 1.8.3.1.4.1.6-.1l.6-.7c.2-.2.4-.2.6-.1l1.5.7c.3.1.4.3.4.5 0 .6-.4 1.3-1 1.6-.6.3-1.4.4-2.6-.1-1.9-.7-3.4-2.3-4.1-4-.5-1.1-.4-2.1 0-2.8Z"/>
+                        </svg>
+                    </span>
+                    <p>Si necesitamos coordinar algún detalle de tu pedido, nos pondremos en contacto contigo mediante el número de WhatsApp que registraste.</p>
+                </div>
+
+                <a class="qr-confirmed-cta" href="{{ route('storefront.home') }}">
+                    <span>Seguir comprando</span>
+                    <span aria-hidden="true">→</span>
+                </a>
+            </div>
         </section>
     </div>
 
@@ -543,24 +612,224 @@
     </div>
 </section>
 
-<div class="payment-overlay" data-online-qr role="dialog" aria-modal="true" aria-labelledby="payment-title" hidden>
-    <div class="payment-modal">
-        <button type="button" class="payment-close" data-online-qr-close aria-label="Cerrar ventana de pago">×</button>
-        <span class="eyebrow">Pago seguro</span>
-        <h2 id="payment-title">Paga tu pedido</h2>
-        <p data-online-qr-order></p>
-        <p class="payment-amount" data-online-qr-amount></p>
-        <img data-online-qr-image alt="QR de pago" width="260" height="260" hidden>
-        <a class="button button-primary" data-online-qr-download download="qr-pedido.png" hidden>Descargar QR</a>
-        <p data-online-qr-instructions hidden>Abre la aplicación de tu banco y escanea o carga este QR para pagar.</p>
-        <p data-online-qr-time></p>
-        <p class="summary-note">Cerrar esta ventana no cancela el pago.</p>
-        <details>
-            <summary>Ver datos del pedido</summary>
-            <div data-online-qr-snapshot></div>
-        </details>
-        <p data-online-qr-status role="status" aria-live="polite"></p>
-        <button type="button" class="text-button" data-online-qr-check data-verify-url="{{ route('storefront.preparation.qr.verify') }}" data-status-url="{{ route('storefront.preparation.qr.status') }}" hidden>Verificar estado del pago</button>
+<div class="payment-overlay" data-online-qr data-qr-stage="generating" role="dialog" aria-modal="true" aria-labelledby="payment-title" hidden>
+    <div class="payment-modal qr-modal-card">
+        <button type="button" class="payment-close qr-modal-close" data-online-qr-close aria-label="Cerrar ventana de pago">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+        </button>
+
+        {{-- ESTADO 01: Pagar con QR --}}
+        <div class="qr-stage-panel qr-stage-pay" data-qr-panel-pay>
+            <span class="qr-recovered-chip" data-qr-recovered-chip hidden>Pago pendiente recuperado</span>
+
+            <header class="qr-pay-header">
+                <div class="qr-pay-heading-row">
+                    <span class="qr-pay-title-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="7" height="7" rx="1"/>
+                            <rect x="14" y="3" width="7" height="7" rx="1"/>
+                            <rect x="3" y="14" width="7" height="7" rx="1"/>
+                            <rect x="5.8" y="5.8" width="1.4" height="1.4" fill="currentColor"/>
+                            <rect x="16.8" y="5.8" width="1.4" height="1.4" fill="currentColor"/>
+                            <rect x="5.8" y="16.8" width="1.4" height="1.4" fill="currentColor"/>
+                            <path d="M14 14h3v3h-3zM19 14v3h2M14 19h3v2M19 19h2v2"/>
+                        </svg>
+                    </span>
+                    <h2 id="payment-title" class="qr-pay-title">Pagar con QR</h2>
+                </div>
+                <p class="qr-pay-lead">Escanea el código QR con la aplicación de tu banco de preferencia y realiza el pago.</p>
+            </header>
+
+            <div class="qr-code-frame">
+                <img class="qr-bank-image" data-online-qr-image alt="QR de pago" width="248" height="248" hidden>
+            </div>
+
+            <div class="qr-code-utility-bar">
+                <span class="qr-validity-tag" data-online-qr-time></span>
+                <a class="qr-download-link" data-online-qr-download download="qr-pedido.png" hidden>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/>
+                    </svg>
+                    <span>Descargar QR</span>
+                </a>
+            </div>
+
+            <div class="qr-amount-summary-box">
+                <div class="qr-amount-main-row">
+                    <span>Total a pagar</span>
+                    <strong class="payment-amount" data-online-qr-amount>Bs 0.00</strong>
+                </div>
+
+                <div class="qr-order-number-row" data-qr-order-row hidden>
+                    <span>Pedido N.° <strong data-qr-order-number></strong></span>
+                    <button type="button" class="qr-copy-order-btn" data-qr-copy-order aria-label="Copiar número de pedido" title="Copiar número de pedido">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="9" y="9" width="12" height="12" rx="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <p class="sr-only" data-online-qr-order></p>
+            <p class="sr-only" data-online-qr-instructions hidden>Escanea el código QR con la aplicación de tu banco de preferencia y realiza el pago.</p>
+
+            <section class="qr-how-to-box" aria-labelledby="qr-howto-heading">
+                <h3 id="qr-howto-heading" class="qr-how-to-title">
+                    <span aria-hidden="true">ⓘ</span>
+                    <span>¿Cómo pago?</span>
+                </h3>
+
+                <ol class="qr-how-to-steps">
+                    <li>
+                        <span class="qr-step-num" aria-hidden="true">1</span>
+                        <div class="qr-step-content">
+                            <span>Abre la aplicación de pago de tu banco de preferencia.</span>
+                            <div class="qr-bank-warning" role="note">
+                                <strong>Importante:</strong> actualmente existen inconvenientes con YOLO y Banco Ganadero. No intentes realizar el pago desde estas aplicaciones. Utiliza otra entidad bancaria.
+                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="qr-step-num" aria-hidden="true">2</span>
+                        <div class="qr-step-content">
+                            <span>Escanea el código QR o carga la imagen desde tu aplicación bancaria, si lo permite.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="qr-step-num" aria-hidden="true">3</span>
+                        <div class="qr-step-content">
+                            <span>Verifica el importe y confirma el pago.</span>
+                        </div>
+                    </li>
+                    <li>
+                        <span class="qr-step-num" aria-hidden="true">4</span>
+                        <div class="qr-step-content">
+                            <span>Regresa a esta pantalla y espera la confirmación.</span>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+
+            <div class="qr-pay-actions">
+                <button type="button" class="qr-switch-verify-btn" data-qr-switch-verifying>
+                    Ya realicé el pago · Ver verificación
+                </button>
+                <button type="button" class="qr-outline-close-btn" data-qr-secondary-close>
+                    Cerrar ventana (el QR sigue vigente)
+                </button>
+            </div>
+        </div>
+
+        {{-- ESTADO 02: Verificando tu pago (y generación inicial de QR) --}}
+        <div class="qr-stage-panel qr-stage-verify" data-qr-panel-verify>
+            <div class="qr-verify-spinner-wrap" aria-hidden="true">
+                <span class="qr-verify-ring"></span>
+                <span class="qr-verify-card-icon">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="5" width="20" height="14" rx="2.5"/>
+                        <path d="M2 10h20M6 15h4"/>
+                    </svg>
+                </span>
+            </div>
+
+            <h2 class="qr-verify-title" data-qr-verify-title>Verificando tu pago</h2>
+            <p class="qr-verify-lead" data-qr-verify-lead>Estamos verificando tu pago con el banco.</p>
+
+            <div class="qr-timeline-card">
+                <div class="qr-timeline-step is-done" data-qr-step-registered>
+                    <span class="qr-timeline-dot" aria-hidden="true">✓</span>
+                    <div class="qr-timeline-copy">
+                        <strong>Pedido registrado</strong>
+                        <small data-qr-step-order-label>Registrado correctamente</small>
+                    </div>
+                </div>
+
+                <div class="qr-timeline-step is-active" data-qr-step-verifying>
+                    <span class="qr-timeline-dot is-spinner" aria-hidden="true"></span>
+                    <div class="qr-timeline-copy">
+                        <strong data-qr-step-active-title>Verificando el pago</strong>
+                        <small data-qr-step-active-desc>Consultando confirmación con la entidad bancaria.</small>
+                    </div>
+                </div>
+
+                <div class="qr-timeline-step is-pending" data-qr-step-confirmed>
+                    <span class="qr-timeline-dot" aria-hidden="true"></span>
+                    <div class="qr-timeline-copy">
+                        <strong>Confirmación del pedido</strong>
+                        <small>Se actualizará automáticamente en cuanto se confirme.</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="qr-keep-open-notice" role="note">
+                <span class="qr-keep-open-icon" aria-hidden="true">ⓘ</span>
+                <p>Mantén esta pantalla abierta hasta que confirmemos tu pago. Si ya realizaste el pago y todavía no aparece confirmado, no vuelvas a pagar.</p>
+            </div>
+
+            <button type="button" class="qr-return-qr-btn" data-qr-back-to-code hidden>
+                ← Volver a mostrar el código QR
+            </button>
+        </div>
+
+        {{-- ESTADOS ADICIONALES: Revisión bancaria, QR vencido o error temporal de comunicación --}}
+        <div class="qr-stage-panel qr-stage-incident" data-qr-panel-incident>
+            <div class="qr-incident-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 8v4.5M12 16h.01"/>
+                </svg>
+            </div>
+
+            <h2 class="qr-incident-title" data-qr-incident-title>Pago en revisión bancaria</h2>
+            <p class="qr-incident-lead" data-qr-incident-lead>Estamos resguardando tu operación para evitar cobros duplicados.</p>
+
+            <div class="qr-timeline-card is-incident-timeline">
+                <div class="qr-timeline-step is-done">
+                    <span class="qr-timeline-dot" aria-hidden="true">✓</span>
+                    <div class="qr-timeline-copy">
+                        <strong>Pedido registrado</strong>
+                        <small data-qr-incident-order-label>Operación registrada</small>
+                    </div>
+                </div>
+
+                <div class="qr-timeline-step is-warning">
+                    <span class="qr-timeline-dot" aria-hidden="true">!</span>
+                    <div class="qr-timeline-copy">
+                        <strong data-qr-incident-step-title>Verificación de estado requerida</strong>
+                        <small data-qr-incident-step-desc>Consulta el estado antes de realizar cualquier otra acción.</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="qr-keep-open-notice is-amber" role="note">
+                <span class="qr-keep-open-icon" aria-hidden="true">ⓘ</span>
+                <p>Si ya realizaste la transferencia desde tu aplicación bancaria, no vuelvas a pagar. Verifica el estado a continuación o comunícate con el restaurante.</p>
+            </div>
+        </div>
+
+        {{-- Pie compartido del modal: estado en vivo, botón de consulta bancaria y resumen del snapshot --}}
+        <div class="qr-modal-shared-foot">
+            <p class="qr-live-status" data-online-qr-status role="status" aria-live="polite"></p>
+
+            <button
+                type="button"
+                class="qr-check-status-btn"
+                data-online-qr-check
+                data-verify-url="{{ route('storefront.preparation.qr.verify') }}"
+                data-status-url="{{ route('storefront.preparation.qr.status') }}"
+                hidden
+            >Verificar estado del pago</button>
+
+            <details class="qr-snapshot-details">
+                <summary>Ver datos del pedido</summary>
+                <div class="qr-snapshot-content" data-online-qr-snapshot></div>
+            </details>
+
+            <p class="summary-note qr-safe-close-note">Cerrar esta ventana no cancela el pago.</p>
+        </div>
     </div>
 </div>
 @endsection
