@@ -1,97 +1,565 @@
 @extends('layouts.storefront')
 
-@section('title', 'Finalizar pedido')
+@section('title', 'Finalizar comanda')
 @section('page', 'checkout')
 
 @section('content')
-<section class="checkout-page">
-    <div class="shell">
-        <a class="back-link" href="{{ route('storefront.menu') }}">← Volver a la carta artesanal</a>
-        <div class="checkout-steps" aria-label="Progreso"><span class="done">✓ Carrito</span><i></i><span class="active" data-checkout-mode-label>2 Datos de recojo</span><i></i><span>3 Confirmación</span></div>
+@php
+    $domainsConfig = config('storefront.domains', []);
+    $hostKey = strtolower((string) request()->getHost());
+    $domainLocation = $domainsConfig[$hostKey]['location'] ?? [];
+    $locationConfig = array_replace(
+        is_array(config('storefront.location')) ? config('storefront.location') : [],
+        is_array($domainLocation) ? $domainLocation : []
+    );
+    $checkoutHours = is_array($locationConfig['hours'] ?? null)
+        ? array_values(array_filter($locationConfig['hours'], fn ($row) => is_array($row) && (!empty($row['days']) || !empty($row['time']))))
+        : [];
 
-        <div class="checkout-grid">
-            <form class="checkout-form" data-checkout-form data-confirmation-url="{{ route('storefront.checkout.confirmation') }}" data-demo="{{ $demoMode ? 'true' : 'false' }}" data-resolve-url="{{ route('storefront.checkout.resolve') }}" data-preparation-enabled="{{ config('storefront.delivery_payment_preparation_enabled') ? 'true' : 'false' }}" data-online-qr-enabled="{{ config('storefront.online_dynamic_qr_enabled') ? 'true' : 'false' }}" data-online-order-url="{{ route('storefront.preparation.order') }}" data-online-qr-url="{{ route('storefront.preparation.qr') }}" data-cash-availability-url="{{ route('storefront.preparation.availability') }}" data-preparation-url="{{ route('storefront.preparation.store') }}" data-preparation-resolve-url="{{ route('storefront.preparation.resolve') }}" data-preparation-cancel-url="{{ route('storefront.preparation.cancel') }}" data-identity-recover-url="{{ route('storefront.checkout.identity.recover') }}" data-identity-recovery-available="{{ $identityRecoveryAvailable ? 'true' : 'false' }}" action="{{ route('storefront.checkout.store') }}" method="POST" novalidate>
-                @csrf
-                <section class="checkout-card">
-                    <span class="form-step">Modalidad</span>
-                    <div class="fulfillment-grid"><label class="choice-card"><input type="radio" name="fulfillment" value="pickup" checked><span><b>Recojo en local</b><small>{{ $branch->address ?: $branch->name }}</small></span></label>
-                        @if($delivery)<label class="choice-card"><input type="radio" name="fulfillment" value="delivery"><span><b>Delivery</b><small>Gratis hasta {{ $delivery['free_radius_m'] }} m en línea recta</small></span></label>@endif
+    $checkoutCatalogMeta = [
+        'placeholder' => asset('images/product-placeholder.svg'),
+        'variants' => [],
+        'products' => [],
+        'promotions' => [],
+        'modifiers' => [],
+    ];
+
+    try {
+        $imgVariantsSvc = app(\App\Support\ProductImageVariants::class);
+        $catalogData = app(\App\Services\StorefrontCatalogService::class)->catalog($company, $branch);
+
+        foreach ($catalogData['categories'] as $catItem) {
+            foreach ($catItem->products as $prodItem) {
+                $webpData = $imgVariantsSvc->storefront($prodItem->image_path);
+                $isContain = $prodItem->type !== \App\Enums\ProductType::Pizza;
+                $prodDescription = \App\Support\StorefrontCatalogPresenter::description($prodItem->description);
+                $prodEntry = [
+                    'product_name' => $prodItem->name,
+                    'type' => $prodItem->type?->value ?? 'other',
+                    'is_contain' => $isContain,
+                    'image_url' => $webpData['src'] ?? $prodItem->image_url,
+                    'srcset' => $webpData['srcset'] ?? null,
+                    'fallback_url' => $prodItem->image_url ?: asset('images/product-placeholder.svg'),
+                    'description' => $prodDescription,
+                ];
+                $checkoutCatalogMeta['products'][$prodItem->name] = $prodEntry;
+
+                foreach ($prodItem->variants as $varItem) {
+                    $checkoutCatalogMeta['variants'][$varItem->ulid] = array_merge($prodEntry, [
+                        'variant_name' => $varItem->name,
+                        'is_promotion' => false,
+                    ]);
+                }
+            }
+        }
+
+        $activePromos = \App\Models\Promotion::query()
+            ->forCompany($company)
+            ->where('is_active', true)
+            ->with(['productVariant.product', 'components.inventoryItem', 'selectionGroups'])
+            ->get();
+
+        foreach ($activePromos as $promoItem) {
+            $promoVariant = $promoItem->productVariant;
+            $promoProduct = $promoVariant?->product;
+            if (! $promoVariant || ! $promoProduct) {
+                continue;
+            }
+            $webpData = $imgVariantsSvc->storefront($promoProduct->image_path);
+            $promoDesc = \App\Support\StorefrontCatalogPresenter::description($promoProduct->description);
+
+            $componentParts = [];
+            foreach ($promoItem->selectionGroups as $selGroup) {
+                $qty = (int) $selGroup->quantity;
+                $sizeLabel = ucfirst((string) $selGroup->size_key);
+                $componentParts[] = $qty.' '.($qty === 1 ? 'Pizza' : 'Pizzas').($sizeLabel !== '' ? ' '.$sizeLabel : '');
+            }
+            foreach ($promoItem->components as $comp) {
+                if (! $comp->inventoryItem) {
+                    continue;
+                }
+                $rawQty = rtrim(rtrim((string) $comp->quantity, '0'), '.');
+                $componentParts[] = ($rawQty !== '' ? $rawQty.' ' : '').$comp->inventoryItem->name;
+            }
+
+            $promoEntry = [
+                'product_name' => $promoProduct->name,
+                'variant_name' => $promoVariant->name,
+                'type' => 'promotion',
+                'is_contain' => false,
+                'is_promotion' => true,
+                'image_url' => $webpData['src'] ?? $promoProduct->image_url,
+                'srcset' => $webpData['srcset'] ?? null,
+                'fallback_url' => $promoProduct->image_url ?: asset('images/product-placeholder.svg'),
+                'description' => $promoDesc,
+                'summary' => implode(' + ', $componentParts),
+                'fixed_components' => array_values(array_filter(array_map(function ($comp) {
+                    if (! $comp->inventoryItem) {
+                        return null;
+                    }
+                    $rawQty = rtrim(rtrim((string) $comp->quantity, '0'), '.');
+
+                    return ($rawQty !== '' ? $rawQty.' ' : '').$comp->inventoryItem->name;
+                }, $promoItem->components->all()))),
+            ];
+
+            $checkoutCatalogMeta['promotions'][$promoVariant->ulid] = $promoEntry;
+            $checkoutCatalogMeta['variants'][$promoVariant->ulid] = $promoEntry;
+            $checkoutCatalogMeta['products'][$promoProduct->name] = $promoEntry;
+        }
+
+        $modOptions = \App\Models\ModifierOption::query()
+            ->forCompany($company)
+            ->get(['ulid', 'name', 'type']);
+
+        foreach ($modOptions as $modOpt) {
+            $checkoutCatalogMeta['modifiers'][$modOpt->ulid] = [
+                'name' => $modOpt->name,
+                'type' => $modOpt->type?->value ?? 'add',
+            ];
+        }
+    } catch (\Throwable) {
+        // Keep static fixture rendering operational when database tables are absent.
+    }
+@endphp
+
+<section class="checkout-page" data-checkout-page>
+    <script type="application/json" data-checkout-catalog-meta>@json($checkoutCatalogMeta)</script>
+
+    <div class="shell checkout-shell">
+        <header class="checkout-page-header">
+            <a class="back-link checkout-back-link" href="{{ route('storefront.home') }}">
+                <span aria-hidden="true">←</span>
+                <span>Volver al menú</span>
+            </a>
+            <h1 class="checkout-page-title">Finalizar comanda</h1>
+            <span class="sr-only" data-checkout-mode-label>2 Datos de recojo</span>
+        </header>
+
+        <form
+            class="checkout-form checkout-grid"
+            id="checkout-form"
+            data-checkout-form
+            data-confirmation-url="{{ route('storefront.checkout.confirmation') }}"
+            data-demo="{{ $demoMode ? 'true' : 'false' }}"
+            data-resolve-url="{{ route('storefront.checkout.resolve') }}"
+            data-preparation-enabled="{{ config('storefront.delivery_payment_preparation_enabled') ? 'true' : 'false' }}"
+            data-online-qr-enabled="{{ config('storefront.online_dynamic_qr_enabled') ? 'true' : 'false' }}"
+            data-online-order-url="{{ route('storefront.preparation.order') }}"
+            data-online-qr-url="{{ route('storefront.preparation.qr') }}"
+            data-cash-availability-url="{{ route('storefront.preparation.availability') }}"
+            data-preparation-url="{{ route('storefront.preparation.store') }}"
+            data-preparation-resolve-url="{{ route('storefront.preparation.resolve') }}"
+            data-preparation-cancel-url="{{ route('storefront.preparation.cancel') }}"
+            data-identity-recover-url="{{ route('storefront.checkout.identity.recover') }}"
+            data-identity-recovery-available="{{ ($identityRecoveryAvailable ?? false) ? 'true' : 'false' }}"
+            action="{{ route('storefront.checkout.store') }}"
+            method="POST"
+            novalidate
+        >
+            @csrf
+
+            <div class="checkout-main-col">
+                {{-- B. Mi comanda --}}
+                <section class="checkout-card checkout-order-card" aria-labelledby="checkout-order-heading">
+                    <div class="checkout-card-head">
+                        <h2 id="checkout-order-heading" class="checkout-section-title">
+                            <span>Mi comanda</span>
+                            <small class="checkout-count-tag" data-checkout-count-tag></small>
+                        </h2>
+
+                        <button type="button" class="checkout-clear-btn" data-checkout-clear-cart hidden>
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 6h18"/>
+                                <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                                <path d="M10 11v6M14 11v6"/>
+                            </svg>
+                            <span class="clear-label-desktop">Vaciar comanda</span>
+                            <span class="clear-label-mobile">Vaciar</span>
+                        </button>
+                    </div>
+
+                    <div class="summary-lines checkout-order-lines js-checkout-lines"></div>
+
+                    <div class="summary-empty checkout-order-empty js-checkout-empty">
+                        <div class="checkout-empty-visual" aria-hidden="true">
+                            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="18" cy="40" r="3"/>
+                                <circle cx="36" cy="40" r="3"/>
+                                <path d="M6 8h5l4.4 20.8a3.2 3.2 0 0 0 3.1 2.5h16.6a3.2 3.2 0 0 0 3.1-2.3L42 14H12.5"/>
+                            </svg>
+                        </div>
+                        <strong>No hay productos en tu comanda</strong>
+                        <p>Agrega tus pizzas artesanales, promociones o bebidas favoritas desde nuestra carta para continuar con tu pedido.</p>
+                        <a class="checkout-empty-btn" href="{{ route('storefront.home') }}">
+                            <span>Volver al menú</span>
+                            <span aria-hidden="true">→</span>
+                        </a>
                     </div>
                 </section>
 
-                <section class="checkout-card">
-                    <div class="form-section-title"><span>1</span><div><h2>Datos de contacto</h2><p>Para identificar tu solicitud y poder confirmarla.</p></div></div>
-                    <div class="field-grid">
-                        <label class="field"><span>Nombre y apellido</span><input name="customer_name" type="text" autocomplete="name" maxlength="120" required></label>
-                        <label class="field"><span>Teléfono celular (WhatsApp)</span><input name="customer_phone" type="tel" autocomplete="tel" maxlength="30" required></label>
+                {{-- C. Método de entrega --}}
+                <section class="checkout-card checkout-fulfillment-card" aria-labelledby="checkout-fulfillment-heading">
+                    <div class="checkout-card-head">
+                        <h2 id="checkout-fulfillment-heading" class="checkout-section-title">Método de entrega</h2>
+                    </div>
+
+                    <div class="fulfillment-grid checkout-fulfillment-grid" role="radiogroup" aria-labelledby="checkout-fulfillment-heading">
+                        <label class="choice-card checkout-method-card">
+                            <input type="radio" name="fulfillment" value="pickup" checked>
+                            <span class="checkout-method-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 9l1.6-5h14.8L21 9"/>
+                                    <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/>
+                                    <path d="M5 12v8h14v-8"/>
+                                    <path d="M10 20v-5h4v5"/>
+                                </svg>
+                            </span>
+                            <span class="checkout-method-copy">
+                                <b>Recoger en tienda</b>
+                                <small>{{ $branch->address ?: ('Listo para recoger en '.$branch->name) }}</small>
+                            </span>
+                            <span class="checkout-method-indicator" aria-hidden="true">✓</span>
+                        </label>
+
+                        @if($delivery)
+                            <label class="choice-card checkout-method-card">
+                                <input type="radio" name="fulfillment" value="delivery">
+                                <span class="checkout-method-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="6.5" cy="17.5" r="2.5"/>
+                                        <circle cx="17.5" cy="17.5" r="2.5"/>
+                                        <path d="M9 17.5h6"/>
+                                        <path d="M14 7h3l2.5 5.5v5H19"/>
+                                        <path d="M4 17.5H3v-4a2 2 0 0 1 2-2h6l2-4.5h3"/>
+                                        <rect x="4" y="7" width="5.5" height="4" rx="1"/>
+                                    </svg>
+                                </span>
+                                <span class="checkout-method-copy">
+                                    <b>Delivery</b>
+                                    <small>Lo llevamos a tu dirección</small>
+                                </span>
+                                <span class="checkout-method-indicator" aria-hidden="true">✓</span>
+                            </label>
+                        @endif
                     </div>
                 </section>
 
+                {{-- D. Tus datos --}}
+                <section class="checkout-card checkout-contact-card" aria-labelledby="checkout-contact-heading">
+                    <div class="checkout-card-head">
+                        <h2 id="checkout-contact-heading" class="checkout-section-title">Tus datos</h2>
+                    </div>
+
+                    <div class="field-grid checkout-contact-grid">
+                        <div class="checkout-field-group" data-field-group="customer_name">
+                            <label class="field" for="checkout-customer-name">
+                                <span>Nombre completo <abbr class="checkout-req" title="Obligatorio">*</abbr></span>
+                                <span class="checkout-input-shell">
+                                    <span class="checkout-input-lead" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                            <circle cx="12" cy="8" r="4"/>
+                                            <path d="M4 20a8 8 0 0 1 16 0"/>
+                                        </svg>
+                                    </span>
+                                    <input
+                                        id="checkout-customer-name"
+                                        name="customer_name"
+                                        type="text"
+                                        autocomplete="name"
+                                        maxlength="120"
+                                        placeholder="Ej. Juan Pérez"
+                                        required
+                                    >
+                                </span>
+                            </label>
+                            <p class="checkout-field-error" data-field-error="customer_name" hidden></p>
+                        </div>
+
+                        <div class="checkout-field-group" data-field-group="customer_phone">
+                            <label class="field" for="checkout-customer-phone">
+                                <span>WhatsApp <abbr class="checkout-req" title="Obligatorio">*</abbr></span>
+                                <span class="checkout-input-shell">
+                                    <span class="checkout-input-lead is-whatsapp" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.2a8.5 8.5 0 1 1 15.6-4.5Z"/>
+                                            <path d="M9.5 9.2c.2-.5.4-.5.7-.5h.5c.2 0 .4.1.5.4l.7 1.6c.1.2.1.4 0 .6l-.4.5c-.2.2-.2.3 0 .6.4.7 1.1 1.4 2 1.8.3.1.4.1.6-.1l.6-.7c.2-.2.4-.2.6-.1l1.5.7c.3.1.4.3.4.5 0 .6-.4 1.3-1 1.6-.6.3-1.4.4-2.6-.1-1.9-.7-3.4-2.3-4.1-4-.5-1.1-.4-2.1 0-2.8Z"/>
+                                        </svg>
+                                    </span>
+                                    <input
+                                        id="checkout-customer-phone"
+                                        name="customer_phone"
+                                        type="tel"
+                                        inputmode="tel"
+                                        autocomplete="tel"
+                                        maxlength="30"
+                                        placeholder="+591 70000000"
+                                        required
+                                    >
+                                </span>
+                            </label>
+                            <p class="checkout-field-error" data-field-error="customer_phone" hidden></p>
+                        </div>
+                    </div>
+                </section>
+
+                {{-- E. Dirección de entrega (solo cuando se selecciona Delivery) --}}
                 @if($delivery)
-                <section class="checkout-card delivery-fields" data-delivery-fields hidden
-                    data-latitude="{{ $delivery['latitude'] }}" data-longitude="{{ $delivery['longitude'] }}" data-radius="{{ $delivery['free_radius_m'] }}"
-                    data-tile-url="{{ config('storefront.delivery.tile_url') }}" data-search-url="{{ route('storefront.delivery.search') }}" data-reverse-url="{{ route('storefront.delivery.reverse') }}" data-coverage-url="{{ route('storefront.delivery.coverage') }}">
-                    <div class="form-section-title"><span>2</span><div><h2>Ubicación de entrega</h2><p>Busca tu dirección o selecciona el punto en el mapa.</p></div></div>
-                    <label class="field"><span>Dirección</span><input name="address" type="text" autocomplete="off" maxlength="500" data-delivery-address></label>
-                    <p class="summary-note" data-delivery-address-status role="status" aria-live="polite"></p>
-                    <ul class="delivery-suggestions" data-delivery-suggestions aria-label="Direcciones sugeridas"></ul>
-                    <button class="text-button" type="button" data-delivery-geolocate>Usar mi ubicación actual</button>
-                    <div class="delivery-map" data-delivery-map aria-label="Mapa para seleccionar el punto de entrega"></div>
-                    <label class="field"><span>Referencia del domicilio</span><textarea name="reference" rows="2" maxlength="500" placeholder="Ej.: portón verde, frente a la plaza"></textarea></label>
-                    <p class="delivery-status" data-delivery-status role="status" aria-live="polite">Toca el mapa o busca una dirección.</p>
-                    <p class="delivery-cost-warning" data-delivery-cost-warning hidden>Consulta el precio con el restaurante o elige recojo en local.</p>
-                    <p class="summary-note">Gratis hasta 800 m en línea recta. Fuera de esa zona calculamos el envío por calles.</p>
-                </section>
+                    <section
+                        class="checkout-card delivery-fields checkout-delivery-card"
+                        data-delivery-fields
+                        hidden
+                        data-latitude="{{ $delivery['latitude'] }}"
+                        data-longitude="{{ $delivery['longitude'] }}"
+                        data-radius="{{ $delivery['free_radius_m'] }}"
+                        data-tile-url="{{ config('storefront.delivery.tile_url') }}"
+                        data-search-url="{{ route('storefront.delivery.search') }}"
+                        data-reverse-url="{{ route('storefront.delivery.reverse') }}"
+                        data-coverage-url="{{ route('storefront.delivery.coverage') }}"
+                        aria-labelledby="checkout-delivery-heading"
+                    >
+                        <div class="checkout-card-head is-wrap">
+                            <h2 id="checkout-delivery-heading" class="checkout-section-title">Dirección de entrega</h2>
+
+                            <button class="delivery-geolocate-btn" type="button" data-delivery-geolocate>
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <circle cx="12" cy="12" r="8"/>
+                                    <path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>
+                                </svg>
+                                <span>Usar mi ubicación</span>
+                            </button>
+                        </div>
+
+                        <div class="checkout-delivery-layout">
+                            <div class="checkout-delivery-inputs">
+                                <div class="checkout-field-group" data-field-group="address">
+                                    <label class="sr-only" for="checkout-delivery-address">Dirección de entrega</label>
+                                    <div class="delivery-address-box">
+                                        <span class="delivery-pin-badge" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                                                <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/>
+                                            </svg>
+                                        </span>
+                                        <div class="delivery-address-main">
+                                            <input
+                                                id="checkout-delivery-address"
+                                                name="address"
+                                                type="text"
+                                                autocomplete="off"
+                                                maxlength="500"
+                                                placeholder="Busca tu calle o avenida, o marca el mapa…"
+                                                data-delivery-address
+                                            >
+                                            <p class="delivery-address-hint" data-delivery-address-status role="status" aria-live="polite"></p>
+                                        </div>
+                                        <button type="button" class="delivery-change-btn" data-delivery-change-btn aria-label="Cambiar dirección de entrega">
+                                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M12 20h9"/>
+                                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"/>
+                                            </svg>
+                                            <span>Cambiar</span>
+                                        </button>
+                                    </div>
+                                    <ul class="delivery-suggestions" data-delivery-suggestions aria-label="Direcciones sugeridas"></ul>
+                                    <p class="checkout-field-error" data-field-error="address" hidden></p>
+                                </div>
+
+                                <div class="checkout-field-group" data-field-group="reference">
+                                    <label class="field" for="checkout-delivery-reference">
+                                        <span>Referencia del domicilio <abbr class="checkout-req" title="Obligatorio para delivery">*</abbr></span>
+                                        <textarea
+                                            id="checkout-delivery-reference"
+                                            name="reference"
+                                            rows="2"
+                                            maxlength="500"
+                                            placeholder="Ej. Entre c. Los Pinos y Av. Libertad, portón verde, timbre"
+                                        ></textarea>
+                                    </label>
+                                    <p class="checkout-field-error" data-field-error="reference" hidden></p>
+                                </div>
+
+                                <div class="delivery-quote-feedback">
+                                    <p class="delivery-status" data-delivery-status role="status" aria-live="polite">Toca el mapa o busca una dirección para calcular el envío.</p>
+                                    <p class="delivery-cost-warning" data-delivery-cost-warning hidden>Consulta el precio con el restaurante o elige recoger en tienda.</p>
+                                    <p class="checkout-field-error" data-field-error="delivery_quote" hidden></p>
+                                    <p class="summary-note delivery-policy-note">Gratis hasta {{ $delivery['free_radius_m'] }} m en línea recta. Fuera de esa zona calculamos el envío por calles.</p>
+                                </div>
+                            </div>
+
+                            <div class="checkout-delivery-map-wrap">
+                                <div class="delivery-map" data-delivery-map aria-label="Mapa para seleccionar el punto de entrega"></div>
+                            </div>
+                        </div>
+                    </section>
                 @endif
+            </div>
 
-                <section class="checkout-card">
-                    <div class="form-section-title"><span>3</span><div><h2>Observaciones</h2><p>Indicaciones para el restaurante.</p></div></div>
-                    <label class="field"><span>Notas del pedido <small>(opcional)</small></span><textarea name="notes" rows="4" maxlength="1000" placeholder="Ej.: alergia que debamos conocer…"></textarea></label>
+            <div class="checkout-side-col">
+                {{-- Columna derecha A: Resumen de la comanda --}}
+                <aside class="checkout-summary" aria-labelledby="checkout-summary-heading">
+                    <div class="summary-card checkout-summary-card">
+                        @if($demoMode)
+                            <div class="demo-checkout-note">
+                                <strong>Modo demostración</strong>
+                                <span>No se registrarán solicitudes mientras esté activado.</span>
+                            </div>
+                        @endif
+
+                        <div class="checkout-card-head">
+                            <h2 id="checkout-summary-heading" class="checkout-section-title">Resumen de la comanda</h2>
+                        </div>
+
+                        <div class="checkout-summary-rows">
+                            <div class="checkout-summary-row">
+                                <span>Subtotal <small data-summary-count-label></small></span>
+                                <strong>Bs <span class="js-cart-total">0</span></strong>
+                            </div>
+
+                            <div class="checkout-summary-row">
+                                <span class="checkout-summary-label-with-tip">
+                                    <span>Delivery</span>
+                                    @if($delivery)
+                                        <span
+                                            class="checkout-tip-badge"
+                                            title="Gratis hasta {{ $delivery['free_radius_m'] }} m en línea recta; fuera de ese radio se cotiza según distancia vial."
+                                            aria-label="Información de tarifa de delivery"
+                                        >ⓘ</span>
+                                    @endif
+                                </span>
+                                <strong data-delivery-summary>Bs 0</strong>
+                            </div>
+
+                            <div class="checkout-summary-row is-discount" data-checkout-discount-row hidden>
+                                <span>Descuento</span>
+                                <strong data-checkout-discount-amount>- Bs 0.00</strong>
+                            </div>
+
+                            <div class="summary-total checkout-grand-total">
+                                <span>Total</span>
+                                <strong data-order-summary>Bs 0</strong>
+                            </div>
+                        </div>
+
+                        @if(config('storefront.delivery_payment_preparation_enabled'))
+                            <p class="summary-note checkout-preparation-note" data-preparation-note hidden>
+                                @if(config('storefront.online_dynamic_qr_enabled'))
+                                    Se preparará el pedido y se generará un QR. El pago requiere confirmación bancaria.
+                                @else
+                                    Para delivery se prepararán los datos del pedido. No se generará un pago ni se confirmará la compra.
+                                @endif
+                            </p>
+                        @endif
+
+                        <div class="form-errors" data-form-errors role="alert" hidden></div>
+                        <div class="form-errors is-cash-warning" data-cash-warning role="status" aria-live="polite" hidden></div>
+                        <div class="demo-confirmation" data-demo-confirmation role="status" hidden></div>
+
+                        <button type="button" class="button button-primary button-full checkout-qr-reopen-btn" data-online-qr-reopen hidden>Ver estado del pago</button>
+                        <button class="button whatsapp-button button-full checkout-submit-btn" type="button" data-submit-order data-demo="{{ $demoMode ? 'true' : 'false' }}" @disabled($demoMode)>Realizar pedido</button>
+
+                        <p class="legal-note" data-checkout-legal-note>El restaurante revisará tu solicitud. No se registra un pago ni se descuenta inventario.</p>
+                    </div>
+                </aside>
+
+                {{-- Columna derecha B: Información complementaria (Horario real condicional + Observaciones) --}}
+                <section class="checkout-card checkout-complement-card" aria-labelledby="checkout-notes-heading">
+                    @if(count($checkoutHours) > 0)
+                        <div class="checkout-hours-section">
+                            <div class="checkout-complement-heading">
+                                <span class="checkout-complement-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="4" width="18" height="18" rx="2"/>
+                                        <path d="M16 2v4M8 2v4M3 10h18"/>
+                                    </svg>
+                                </span>
+                                <div>
+                                    <h3>Horario de atención</h3>
+                                    @foreach($checkoutHours as $schedule)
+                                        <p class="checkout-hours-entry">
+                                            @if(!empty($schedule['days']))<span>{{ $schedule['days'] }}</span>@endif
+                                            @if(!empty($schedule['time']))<strong>{{ $schedule['time'] }}</strong>@endif
+                                        </p>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
+                    <div class="checkout-notes-section">
+                        <div class="checkout-complement-heading">
+                            <span class="checkout-complement-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10Z"/>
+                                    <path d="M8 9h8M8 13h5"/>
+                                </svg>
+                            </span>
+                            <label id="checkout-notes-heading" class="checkout-notes-title" for="checkout-notes-textarea">
+                                Observaciones <small>(opcional)</small>
+                            </label>
+                        </div>
+
+                        <textarea
+                            id="checkout-notes-textarea"
+                            class="checkout-notes-input"
+                            name="notes"
+                            rows="3"
+                            maxlength="1000"
+                            placeholder="Ej. Referencias de la dirección, timbre, indicaciones para cocina, etc."
+                        ></textarea>
+                        <div class="checkout-notes-counter">
+                            <span data-checkout-notes-count>0/1000</span>
+                        </div>
+                    </div>
                 </section>
-            </form>
+            </div>
+        </form>
 
-            <aside class="checkout-summary">
-                <div class="summary-card">
-                    @if($demoMode)
-                        <div class="demo-checkout-note"><strong>Modo demostración</strong><span>No se registrarán solicitudes mientras esté activado.</span></div>
-                    @endif
-                    <span class="eyebrow">Resumen del pedido</span>
-                    <h2>Tu comanda</h2>
-                    <div class="summary-lines js-checkout-lines"></div>
-                    <div class="summary-empty js-checkout-empty"><p>No hay productos en tu comanda.</p><a href="{{ route('storefront.menu') }}">Volver al menú</a></div>
-                    <div class="summary-total"><span>Subtotal de productos</span><strong><span class="js-cart-total">0</span> Bs.</strong></div>
-                    <div class="summary-total"><span>Envío</span><strong data-delivery-summary>Bs 0</strong></div>
-                    <div class="summary-total"><span>Total estimado</span><strong data-order-summary>Bs 0</strong></div>
-                    <p class="summary-note">Los precios y la disponibilidad se validarán al registrar la solicitud.</p>
-                    @if(config('storefront.delivery_payment_preparation_enabled'))
-                        <p class="summary-note" data-preparation-note hidden>@if(config('storefront.online_dynamic_qr_enabled')) Se preparará el pedido y se generará un QR. El pago requiere confirmación bancaria. @else Para delivery se prepararán los datos del pedido. No se generará un pago ni se confirmará la compra. @endif</p>
-                    @endif
-                    <div class="form-errors" data-form-errors role="alert" hidden></div>
-                    <div class="form-errors" data-cash-warning role="status" aria-live="polite" hidden></div>
-                    <div class="demo-confirmation" data-demo-confirmation role="status" hidden></div>
-                    <button type="button" class="button button-primary button-full" data-online-qr-reopen hidden>Ver estado del pago</button>
-                    <button class="button whatsapp-button button-full" type="button" data-submit-order data-demo="{{ $demoMode ? 'true' : 'false' }}" @disabled($demoMode)>Realizar pedido</button>
-                    <p class="legal-note" data-checkout-legal-note>El restaurante revisará tu solicitud. No se registra un pago ni se descuenta inventario.</p>
-                </div>
-                <div class="trust-row"><span>48h<br><small>Masa madre</small></span><span>♨<br><small>Horno artesanal</small></span><span>✓<br><small>Precio validado</small></span></div>
-            </aside>
-        </div>
         <section class="payment-success" data-payment-success role="status" tabindex="-1" hidden>
-            <span class="eyebrow">Pago confirmado</span><h1>¡Gracias por tu pedido!</h1>
-            <p data-payment-order></p><p data-payment-amount></p><p data-payment-fulfillment></p>
+            <span class="eyebrow">Pago confirmado</span>
+            <h1>¡Gracias por tu pedido!</h1>
+            <p data-payment-order></p>
+            <p data-payment-amount></p>
+            <p data-payment-fulfillment></p>
             <a class="button button-primary" href="{{ route('storefront.menu') }}">Volver al menú</a>
         </section>
     </div>
+
+    {{-- Barra inferior fija en móvil --}}
+    <div class="checkout-mobile-bar" data-checkout-mobile-bar>
+        <div class="checkout-mobile-bar-total">
+            <span>Total</span>
+            <strong data-checkout-mobile-total>Bs 0.00</strong>
+        </div>
+        <button type="button" class="checkout-mobile-bar-btn is-reopen" data-checkout-mobile-reopen hidden>
+            <span>Ver pago</span>
+            <span aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="checkout-mobile-bar-btn" data-checkout-mobile-submit @disabled($demoMode)>
+            <span data-checkout-mobile-submit-label>Continuar</span>
+            <span aria-hidden="true">→</span>
+        </button>
+    </div>
 </section>
+
 <div class="payment-overlay" data-online-qr role="dialog" aria-modal="true" aria-labelledby="payment-title" hidden>
     <div class="payment-modal">
         <button type="button" class="payment-close" data-online-qr-close aria-label="Cerrar ventana de pago">×</button>
-        <span class="eyebrow">Pago seguro</span><h2 id="payment-title">Paga tu pedido</h2>
-        <p data-online-qr-order></p><p class="payment-amount" data-online-qr-amount></p>
+        <span class="eyebrow">Pago seguro</span>
+        <h2 id="payment-title">Paga tu pedido</h2>
+        <p data-online-qr-order></p>
+        <p class="payment-amount" data-online-qr-amount></p>
         <img data-online-qr-image alt="QR de pago" width="260" height="260" hidden>
         <a class="button button-primary" data-online-qr-download download="qr-pedido.png" hidden>Descargar QR</a>
         <p data-online-qr-instructions hidden>Abre la aplicación de tu banco y escanea o carga este QR para pagar.</p>
-        <p data-online-qr-time></p><p class="summary-note">Cerrar esta ventana no cancela el pago.</p><details><summary>Ver datos del pedido</summary><div data-online-qr-snapshot></div></details><p data-online-qr-status role="status" aria-live="polite"></p>
+        <p data-online-qr-time></p>
+        <p class="summary-note">Cerrar esta ventana no cancela el pago.</p>
+        <details>
+            <summary>Ver datos del pedido</summary>
+            <div data-online-qr-snapshot></div>
+        </details>
+        <p data-online-qr-status role="status" aria-live="polite"></p>
         <button type="button" class="text-button" data-online-qr-check data-verify-url="{{ route('storefront.preparation.qr.verify') }}" data-status-url="{{ route('storefront.preparation.qr.status') }}" hidden>Verificar estado del pago</button>
     </div>
 </div>

@@ -1073,8 +1073,691 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
     }
 }
 
+export function initCheckoutAndCartUI(doc = document, win = window) {
+    if (!doc || doc.__storefrontCheckoutCartUiReady) return;
+    doc.__storefrontCheckoutCartUiReady = true;
+
+    const checkoutMetaNode = doc.querySelector?.('[data-checkout-catalog-meta]');
+    const pizzaMetaNode = doc.querySelector?.('[data-pizza-configurator-meta]');
+    const hasConfiguratorDialog = Boolean(doc.querySelector?.('[data-online-pizza-dialog]'));
+
+    let checkoutMeta = { placeholder: '/images/product-placeholder.svg', variants: {}, products: {}, promotions: {}, modifiers: {} };
+    if (checkoutMetaNode?.textContent) {
+        try { checkoutMeta = { ...checkoutMeta, ...JSON.parse(checkoutMetaNode.textContent) }; } catch { /* ignore */ }
+    }
+    if (pizzaMetaNode?.textContent) {
+        try {
+            const pMeta = JSON.parse(pizzaMetaNode.textContent);
+            if (pMeta.placeholder && !checkoutMeta.placeholder) checkoutMeta.placeholder = pMeta.placeholder;
+            if (pMeta.modifiers) {
+                checkoutMeta.modifiers = { ...pMeta.modifiers, ...checkoutMeta.modifiers };
+            }
+            if (pMeta.products) {
+                for (const [pName, pEntry] of Object.entries(pMeta.products)) {
+                    if (!checkoutMeta.products[pName]) {
+                        checkoutMeta.products[pName] = {
+                            product_name: pName,
+                            type: 'pizza',
+                            is_contain: false,
+                            image_url: pEntry.image_url || pEntry.modal_url || checkoutMeta.placeholder,
+                            srcset: pEntry.srcset || null,
+                            fallback_url: pEntry.fallback_src || checkoutMeta.placeholder,
+                            description: pEntry.description || '',
+                        };
+                    }
+                    for (const v of pEntry.variants || []) {
+                        if (!checkoutMeta.variants[v.ulid]) {
+                            checkoutMeta.variants[v.ulid] = {
+                                ...checkoutMeta.products[pName],
+                                variant_name: v.name,
+                                is_promotion: false,
+                            };
+                        }
+                    }
+                }
+            }
+        } catch { /* ignore */ }
+    }
+
+    // Supplement lookup from any [data-product-card] elements rendered on catalog pages
+    doc.querySelectorAll?.('[data-product-card]')?.forEach((card) => {
+        const pName = card.dataset?.productName?.trim();
+        if (!pName) return;
+        const img = card.querySelector?.('img');
+        const isPromo = card.dataset?.configurable === 'promotion' || card.classList?.contains('promotion-card');
+        const isContain = Boolean(card.querySelector?.('.commercial-product-media.is-contain')) || card.classList?.contains('is-vertical-drink');
+        const desc = card.querySelector?.('.commercial-product-desc, .promotion-banner-desc')?.textContent?.trim() || '';
+        const cardMeta = {
+            product_name: pName,
+            type: isPromo ? 'promotion' : (isContain ? 'beverage' : 'pizza'),
+            is_contain: isContain,
+            is_promotion: isPromo,
+            image_url: img?.getAttribute?.('src') || checkoutMeta.placeholder,
+            srcset: img?.getAttribute?.('srcset') || null,
+            fallback_url: img?.dataset?.fallbackSrc || checkoutMeta.placeholder,
+            description: desc,
+        };
+        if (!checkoutMeta.products[pName]) {
+            checkoutMeta.products[pName] = cardMeta;
+        }
+        card.querySelectorAll?.('input[type="radio"][value], select[data-variant-select] option[value]')?.forEach((opt) => {
+            const vUlid = opt.value;
+            if (vUlid && !checkoutMeta.variants[vUlid]) {
+                checkoutMeta.variants[vUlid] = {
+                    ...cardMeta,
+                    variant_name: opt.dataset?.name || opt.textContent?.trim() || '',
+                };
+            }
+        });
+    });
+
+    const readStoredCart = () => {
+        try {
+            const raw = win.localStorage?.getItem(CART_STORAGE_KEY);
+            const parsed = JSON.parse(raw ?? '[]');
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    };
+
+    const trashIconSvg = () => `
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18"/>
+            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6M14 11v6"/>
+        </svg>`;
+
+    const summarizePizzaSlot = (slot, { includeSize = false, fallbackProduct = '' } = {}) => {
+        const flavorNames = (slot?.sections || [])
+            .map((sec) => checkoutMeta.variants?.[sec?.variant]?.product_name || '')
+            .filter(Boolean);
+        const firstVariant = checkoutMeta.variants?.[slot?.sections?.[0]?.variant];
+        const sizeLabel = firstVariant?.variant_name || '';
+
+        const addList = [];
+        const removeList = [];
+
+        for (const topUlid of slot?.toppings || []) {
+            const mod = checkoutMeta.modifiers?.[topUlid];
+            if (mod?.name) addList.push(mod.name);
+        }
+
+        const modCounts = new Map();
+        for (const entry of slot?.modifiers || []) {
+            const optUlid = entry?.option;
+            if (!optUlid) continue;
+            modCounts.set(optUlid, (modCounts.get(optUlid) || 0) + 1);
+        }
+        for (const [optUlid, count] of modCounts.entries()) {
+            const mod = checkoutMeta.modifiers?.[optUlid];
+            const label = mod?.name || '';
+            if (!label) continue;
+            const formatted = count > 1 ? `${label} ×${count}` : label;
+            if (mod?.type === 'remove' || label.toLowerCase().startsWith('sin ')) {
+                removeList.push(formatted);
+            } else {
+                addList.push(formatted);
+            }
+        }
+
+        const lines = [];
+        if (includeSize) {
+            const chosenFlavor = flavorNames.length > 0 ? flavorNames.join(' / ') : fallbackProduct;
+            const head = `1 Pizza${sizeLabel ? ` ${sizeLabel}` : ''}${chosenFlavor ? ` (${chosenFlavor})` : ''}`;
+            const suffixParts = [];
+            if (addList.length > 0) suffixParts.push(`+ ${addList.join(', ')}`);
+            if (removeList.length > 0) suffixParts.push(removeList.join(', '));
+            lines.push(suffixParts.length > 0 ? `${head} · ${suffixParts.join(' · ')}` : head);
+        } else {
+            if (flavorNames.length > 1) {
+                lines.push(`Combinada: ${flavorNames.join(' / ')}`);
+            }
+            if (addList.length > 0) {
+                lines.push(`Extras: ${addList.join(', ')}`);
+            }
+            if (removeList.length > 0) {
+                lines.push(`Indicaciones: ${removeList.join(', ')}`);
+            }
+        }
+        return lines;
+    };
+
+    const describeCartItem = (item) => {
+        const variantInfo = checkoutMeta.variants?.[item.variantUlid]
+            || checkoutMeta.products?.[item.productName]
+            || null;
+        const promoInfo = checkoutMeta.promotions?.[item.variantUlid]
+            || (variantInfo?.is_promotion ? variantInfo : null);
+        const isPromotion = item.kind === 'promotion' || Boolean(promoInfo) || Boolean(variantInfo?.is_promotion);
+        const isContain = Boolean(variantInfo?.is_contain) && !isPromotion;
+        const placeholder = checkoutMeta.placeholder || '/images/product-placeholder.svg';
+        const imageUrl = variantInfo?.image_url || placeholder;
+        const fallbackUrl = variantInfo?.fallback_url || placeholder;
+        const srcset = variantInfo?.srcset || '';
+
+        const rawVariant = String(item.variantName || '').trim();
+        const hideVariantChip = !rawVariant
+            || (isPromotion && (
+                rawVariant.toLowerCase() === String(item.productName || '').trim().toLowerCase()
+                || ['promoción', 'promocion', 'única', 'unica', 'combo'].includes(rawVariant.toLowerCase())
+            ));
+        const variantChip = hideVariantChip ? '' : rawVariant;
+
+        const details = [];
+        const slots = item.configuration?.pizzas || [];
+        if (isPromotion) {
+            if (slots.length > 0) {
+                slots.forEach((slot) => {
+                    details.push(...summarizePizzaSlot(slot, { includeSize: true }));
+                });
+                if (promoInfo?.fixed_components?.length) {
+                    details.push(`+ ${promoInfo.fixed_components.join(' + ')}`);
+                }
+            } else if (promoInfo?.summary) {
+                details.push(promoInfo.summary);
+            } else if (promoInfo?.description) {
+                details.push(promoInfo.description);
+            }
+        } else if (slots.length > 0) {
+            slots.forEach((slot) => {
+                details.push(...summarizePizzaSlot(slot, { includeSize: false, fallbackProduct: item.productName }));
+            });
+        }
+
+        return {
+            isPromotion,
+            isContain,
+            imageUrl,
+            fallbackUrl,
+            srcset,
+            placeholder,
+            variantChip,
+            details,
+        };
+    };
+
+    const buildRichItemMarkup = (item, { compact = false } = {}) => {
+        const lineId = item.lineId || item.variantUlid;
+        const qty = Math.max(1, Number(item.quantity) || 1);
+        const unitCents = parseMoneyCents(item.price);
+        const lineTotalCents = unitCents * BigInt(qty);
+        const info = describeCartItem(item);
+        const srcsetAttr = info.srcset ? ` srcset="${escapeText(info.srcset)}" sizes="${compact ? '64px' : '92px'}"` : '';
+
+        return `
+            <article class="${compact ? 'cart-line is-rich-cart-line' : 'summary-line checkout-item-row'}" data-enhanced-line="true">
+                <div class="checkout-item-media${info.isContain ? ' is-contain' : ''}">
+                    <img
+                        src="${escapeText(info.imageUrl)}"${srcsetAttr}
+                        data-fallback="${escapeText(info.fallbackUrl)}"
+                        data-placeholder="${escapeText(info.placeholder)}"
+                        alt="${escapeText(item.productName)}"
+                        loading="lazy"
+                        decoding="async"
+                    >
+                </div>
+
+                <div class="checkout-item-body">
+                    <div class="checkout-item-heading">
+                        ${info.isPromotion ? '<span class="checkout-promo-pill"><span class="promo-pill-full">PROMOCIÓN</span><span class="promo-pill-short">PROMO</span></span>' : ''}
+                        <h3 class="checkout-item-name">${escapeText(item.productName)}</h3>
+                        ${info.variantChip ? `<span class="checkout-variant-pill">${escapeText(info.variantChip)}</span>` : ''}
+                        ${info.details.map((line) => `<p class="checkout-item-meta">${escapeText(line)}</p>`).join('')}
+                        ${item.configuration && hasConfiguratorDialog ? `<button type="button" class="checkout-item-edit" data-cart-edit="${escapeText(lineId)}">Editar configuración</button>` : ''}
+                    </div>
+
+                    <div class="checkout-item-actions">
+                        <div class="quantity-control checkout-qty-control" aria-label="Cantidad de ${escapeText(item.productName)}">
+                            <button type="button" data-cart-decrease="${escapeText(lineId)}" aria-label="Disminuir cantidad">−</button>
+                            <span>${qty}</span>
+                            <button type="button" data-cart-increase="${escapeText(lineId)}" aria-label="Aumentar cantidad">+</button>
+                        </div>
+
+                        <div class="checkout-item-price-block">
+                            <strong class="checkout-item-line-total">${escapeText(formatBsFixed(lineTotalCents))}</strong>
+                            ${qty > 1 ? `<small class="checkout-item-unit-note">(${escapeText(formatBsFixed(unitCents))} c/u)</small>` : ''}
+                        </div>
+
+                        <button
+                            class="remove-line checkout-item-delete"
+                            type="button"
+                            data-cart-remove="${escapeText(lineId)}"
+                            aria-label="Eliminar ${escapeText(item.productName)}"
+                            title="Eliminar producto"
+                        >${trashIconSvg()}</button>
+                    </div>
+                </div>
+            </article>`;
+    };
+
+    const bindImageFallbacks = (container) => {
+        container?.querySelectorAll?.('img[data-placeholder]')?.forEach((img) => {
+            if (img.dataset.errBound === 'true') return;
+            img.dataset.errBound = 'true';
+            img.onerror = function onThumbError() {
+                if (this.hasAttribute?.('srcset')) {
+                    this.removeAttribute('srcset');
+                    if (this.dataset.fallback && this.src !== this.dataset.fallback) {
+                        this.src = this.dataset.fallback;
+                        return;
+                    }
+                }
+                this.onerror = null;
+                if (this.dataset.placeholder) {
+                    this.src = this.dataset.placeholder;
+                }
+            };
+        });
+    };
+
+    // 1. Enhance Cart Drawer (.js-cart-lines) across all storefront pages
+    const drawerLines = doc.querySelector?.('.js-cart-lines');
+    const syncDrawerLines = () => {
+        if (!drawerLines) return;
+        const rawUnenhanced = drawerLines.querySelector?.('article.cart-line:not([data-enhanced-line="true"])');
+        if (!rawUnenhanced) return;
+        const storedCart = readStoredCart();
+        if (!storedCart.length) return;
+        drawerLines.innerHTML = storedCart.map((item) => buildRichItemMarkup(item, { compact: true })).join('');
+        bindImageFallbacks(drawerLines);
+    };
+
+    if (drawerLines && typeof win.MutationObserver === 'function') {
+        const drawerObs = new win.MutationObserver(syncDrawerLines);
+        drawerObs.observe(drawerLines, { childList: true });
+    }
+    syncDrawerLines();
+
+    // 2. Enhance Checkout Page ([data-checkout-page]) if present
+    const checkoutPage = doc.querySelector?.('[data-checkout-page]');
+    const form = doc.querySelector?.('[data-checkout-form]');
+    if (!checkoutPage || !form) return;
+
+    const checkoutLines = checkoutPage.querySelector?.('.js-checkout-lines');
+    const countTag = checkoutPage.querySelector?.('[data-checkout-count-tag]');
+    const summaryCountLabel = checkoutPage.querySelector?.('[data-summary-count-label]');
+    const clearCartBtn = checkoutPage.querySelector?.('[data-checkout-clear-cart]');
+    const subtotalNode = checkoutPage.querySelector?.('.js-cart-total');
+    const deliverySummaryNode = checkoutPage.querySelector?.('[data-delivery-summary]');
+    const orderSummaryNode = checkoutPage.querySelector?.('[data-order-summary]');
+    const submitBtn = checkoutPage.querySelector?.('[data-submit-order]');
+    const reopenQrBtn = checkoutPage.querySelector?.('[data-online-qr-reopen]');
+    const mobileBar = checkoutPage.querySelector?.('[data-checkout-mobile-bar]');
+    const mobileTotal = checkoutPage.querySelector?.('[data-checkout-mobile-total]');
+    const mobileSubmit = checkoutPage.querySelector?.('[data-checkout-mobile-submit]');
+    const mobileSubmitLabel = checkoutPage.querySelector?.('[data-checkout-mobile-submit-label]');
+    const mobileReopen = checkoutPage.querySelector?.('[data-checkout-mobile-reopen]');
+    const notesInput = form.querySelector?.('textarea[name="notes"]');
+    const notesCounter = checkoutPage.querySelector?.('[data-checkout-notes-count]');
+    const changeAddressBtn = checkoutPage.querySelector?.('[data-delivery-change-btn]');
+    const deliveryAddressInput = checkoutPage.querySelector?.('[data-delivery-address]');
+    const costWarningNode = checkoutPage.querySelector?.('[data-delivery-cost-warning]');
+    const deliveryStatusNode = checkoutPage.querySelector?.('[data-delivery-status]');
+    const formErrorsNode = checkoutPage.querySelector?.('[data-form-errors]');
+    const qrOverlay = doc.querySelector?.('[data-online-qr]');
+    const paymentSuccessNode = checkoutPage.querySelector?.('[data-payment-success]');
+
+    const normalizeDisplayMoney = (rawText, { withPrefix = true } = {}) => {
+        const trimmed = String(rawText ?? '').trim();
+        const match = trimmed.match(/^(?:Bs\.?\s*)?(\d+)(?:[.,](\d{1,2}))?$/);
+        if (!match) return null;
+        const decimals = (match[2] ?? '').padEnd(2, '0');
+        return withPrefix ? `Bs ${match[1]}.${decimals}` : `${match[1]}.${decimals}`;
+    };
+
+    const syncSummaryFormatting = () => {
+        if (subtotalNode) {
+            const formattedSub = normalizeDisplayMoney(subtotalNode.textContent, { withPrefix: false });
+            if (formattedSub && subtotalNode.textContent !== formattedSub) {
+                subtotalNode.textContent = formattedSub;
+            }
+        }
+        if (deliverySummaryNode) {
+            const formattedDel = normalizeDisplayMoney(deliverySummaryNode.textContent, { withPrefix: true });
+            if (formattedDel && deliverySummaryNode.textContent !== formattedDel) {
+                deliverySummaryNode.textContent = formattedDel;
+            }
+        }
+        if (orderSummaryNode) {
+            const formattedOrd = normalizeDisplayMoney(orderSummaryNode.textContent, { withPrefix: true });
+            if (formattedOrd && orderSummaryNode.textContent !== formattedOrd) {
+                orderSummaryNode.textContent = formattedOrd;
+            }
+            if (mobileTotal) {
+                mobileTotal.textContent = orderSummaryNode.textContent || 'Bs 0.00';
+            }
+        }
+    };
+
+    const syncCheckoutLines = () => {
+        if (!checkoutLines) return;
+
+        // Case A: Editable cart lines rendered by storefront.js (.summary-line without data-enhanced-line)
+        const rawSummaryLine = checkoutLines.querySelector?.('article.summary-line:not([data-enhanced-line="true"])');
+        if (rawSummaryLine) {
+            const storedCart = readStoredCart();
+            if (storedCart.length > 0) {
+                const totalUnits = storedCart.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
+                checkoutLines.innerHTML = storedCart.map((item) => buildRichItemMarkup(item, { compact: false })).join('');
+                bindImageFallbacks(checkoutLines);
+                const unitWord = totalUnits === 1 ? 'producto' : 'productos';
+                if (countTag) countTag.textContent = `(${totalUnits} ${unitWord})`;
+                if (summaryCountLabel) summaryCountLabel.textContent = `(${totalUnits} ${unitWord})`;
+                if (clearCartBtn) clearCartBtn.hidden = false;
+                syncSummaryFormatting();
+                return;
+            }
+        }
+
+        // If already enhanced as rich editable items and no new raw lines arrived, do nothing.
+        if (!rawSummaryLine && checkoutLines.querySelector?.('article[data-enhanced-line="true"]')) {
+            return;
+        }
+
+        // Case B: Server-locked QR snapshot lines (direct <p> children rendered by checkQr())
+        const rawSnapshotParagraphs = [...(checkoutLines.children || [])]
+            .filter((el) => el.tagName === 'P' && el.dataset?.enhancedLine !== 'true');
+        if (rawSnapshotParagraphs.length > 0) {
+            rawSnapshotParagraphs.forEach((p) => {
+                p.dataset.enhancedLine = 'true';
+                p.classList.add('checkout-snapshot-row');
+            });
+            if (clearCartBtn) clearCartBtn.hidden = true;
+            if (countTag) countTag.textContent = `(${rawSnapshotParagraphs.length} ${rawSnapshotParagraphs.length === 1 ? 'línea' : 'líneas'})`;
+            if (summaryCountLabel) summaryCountLabel.textContent = '';
+            syncSummaryFormatting();
+            return;
+        }
+
+        // Case C: Empty cart
+        if ((checkoutLines.children?.length || 0) === 0) {
+            if (countTag) countTag.textContent = '(0 productos)';
+            if (summaryCountLabel) summaryCountLabel.textContent = '';
+            if (clearCartBtn) clearCartBtn.hidden = true;
+            syncSummaryFormatting();
+        }
+    };
+
+    if (checkoutLines && typeof win.MutationObserver === 'function') {
+        const linesObs = new win.MutationObserver(syncCheckoutLines);
+        linesObs.observe(checkoutLines, { childList: true });
+    }
+    syncCheckoutLines();
+
+    if (typeof win.MutationObserver === 'function') {
+        [subtotalNode, deliverySummaryNode, orderSummaryNode].filter(Boolean).forEach((node) => {
+            const priceObs = new win.MutationObserver(syncSummaryFormatting);
+            priceObs.observe(node, { childList: true, characterData: true, subtree: true });
+        });
+    }
+    syncSummaryFormatting();
+
+    // «Vaciar comanda» delegates strictly through storefront.js's own [data-cart-remove] controls
+    clearCartBtn?.addEventListener?.('click', () => {
+        if (submitBtn?.hidden) return;
+        const removeButtons = [...(checkoutLines?.querySelectorAll?.('[data-cart-remove]') || [])];
+        const ids = [...new Set(removeButtons.map((b) => b.dataset?.cartRemove).filter(Boolean))];
+        for (const id of ids) {
+            const btn = checkoutLines?.querySelector?.(`[data-cart-remove="${id}"]`)
+                || doc.querySelector?.(`[data-cart-remove="${id}"]`);
+            btn?.click?.();
+        }
+    });
+
+    // Synchronize desktop [data-submit-order], [data-online-qr-reopen], and mobile sticky bar
+    const syncSubmitButtons = () => {
+        if (!submitBtn) return;
+        const rawLabel = String(submitBtn.textContent ?? '').trim();
+        if (rawLabel === 'Realizar pedido' || rawLabel === 'Preparar pedido') {
+            submitBtn.textContent = 'Continuar al pago';
+        }
+
+        const effectiveLabel = String(submitBtn.textContent ?? '').trim();
+        const isReadyLabel = effectiveLabel === 'Continuar al pago';
+
+        if (mobileSubmit && mobileSubmitLabel) {
+            mobileSubmit.hidden = Boolean(submitBtn.hidden);
+            mobileSubmit.disabled = Boolean(submitBtn.disabled);
+            mobileSubmit.dataset.cashUnavailable = submitBtn.dataset?.cashUnavailable || 'false';
+            mobileSubmitLabel.textContent = isReadyLabel ? 'Continuar' : (effectiveLabel || 'Continuar');
+        }
+
+        if (mobileReopen && reopenQrBtn) {
+            mobileReopen.hidden = Boolean(reopenQrBtn.hidden);
+        }
+
+        if (mobileBar) {
+            const hideMobileBar = Boolean(paymentSuccessNode && !paymentSuccessNode.hidden)
+                || Boolean(qrOverlay && !qrOverlay.hidden)
+                || Boolean(form.hidden);
+            mobileBar.hidden = hideMobileBar;
+        }
+    };
+
+    if (typeof win.MutationObserver === 'function') {
+        if (submitBtn) {
+            const submitObs = new win.MutationObserver(syncSubmitButtons);
+            submitObs.observe(submitBtn, { attributes: true, childList: true, characterData: true, subtree: true });
+        }
+        [reopenQrBtn, qrOverlay, paymentSuccessNode, form].filter(Boolean).forEach((el) => {
+            const visObs = new win.MutationObserver(syncSubmitButtons);
+            visObs.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+        });
+    }
+    syncSubmitButtons();
+
+    mobileSubmit?.addEventListener?.('click', () => {
+        if (!submitBtn || submitBtn.disabled || submitBtn.hidden) return;
+        submitBtn.click();
+    });
+
+    mobileReopen?.addEventListener?.('click', () => {
+        if (!reopenQrBtn || reopenQrBtn.hidden) return;
+        reopenQrBtn.click();
+    });
+
+    // «Cambiar» button in delivery address box focuses & selects the address search field
+    changeAddressBtn?.addEventListener?.('click', () => {
+        if (!deliveryAddressInput) return;
+        deliveryAddressInput.focus?.();
+        deliveryAddressInput.select?.();
+    });
+
+    // Live character counter on Observaciones (notes)
+    const syncNotesCounter = () => {
+        if (!notesInput || !notesCounter) return;
+        const max = Number(notesInput.getAttribute?.('maxlength')) || 1000;
+        const len = String(notesInput.value ?? '').length;
+        notesCounter.textContent = `${len}/${max}`;
+    };
+    notesInput?.addEventListener?.('input', syncNotesCounter);
+    form.addEventListener?.('change', syncNotesCounter);
+    syncNotesCounter();
+
+    // Client-side inline validation & pending delivery quote gate (capture phase before storefront.js submit)
+    const setFieldError = (fieldKey, message) => {
+        const errNode = checkoutPage.querySelector?.(`[data-field-error="${fieldKey}"]`);
+        const groupNode = checkoutPage.querySelector?.(`[data-field-group="${fieldKey}"]`);
+        const control = groupNode?.querySelector?.('input, textarea');
+        if (errNode) {
+            errNode.textContent = message || '';
+            errNode.hidden = !message;
+        }
+        if (groupNode) {
+            groupNode.classList.toggle('has-error', Boolean(message));
+        }
+        if (control) {
+            if (message) control.setAttribute?.('aria-invalid', 'true');
+            else control.removeAttribute?.('aria-invalid');
+        }
+    };
+
+    const clearAllFieldErrors = () => {
+        ['customer_name', 'customer_phone', 'address', 'reference', 'delivery_quote'].forEach((k) => setFieldError(k, ''));
+    };
+
+    const validateSingleField = (name) => {
+        const isDelivery = form.querySelector?.('input[name="fulfillment"]:checked')?.value === 'delivery';
+        if (name === 'customer_name') {
+            const val = String(form.elements?.namedItem?.('customer_name')?.value ?? '').trim();
+            const msg = val ? '' : 'Indica tu nombre completo.';
+            setFieldError('customer_name', msg);
+            return !msg;
+        }
+        if (name === 'customer_phone') {
+            const raw = String(form.elements?.namedItem?.('customer_phone')?.value ?? '').trim();
+            const normalized = raw.replace(/[ ()-]/g, '');
+            const msg = !raw
+                ? 'Indica tu número de WhatsApp.'
+                : (!/^\+?[0-9]{7,15}$/.test(normalized) ? 'Ingresa un número de WhatsApp válido (7 a 15 dígitos).' : '');
+            setFieldError('customer_phone', msg);
+            return !msg;
+        }
+        if (name === 'address') {
+            if (!isDelivery) {
+                setFieldError('address', '');
+                return true;
+            }
+            const val = String(form.elements?.namedItem?.('address')?.value ?? '').trim();
+            const msg = val ? '' : 'Busca tu dirección o selecciona tu ubicación en el mapa.';
+            setFieldError('address', msg);
+            return !msg;
+        }
+        if (name === 'reference') {
+            if (!isDelivery) {
+                setFieldError('reference', '');
+                return true;
+            }
+            const val = String(form.elements?.namedItem?.('reference')?.value ?? '').trim();
+            const msg = val ? '' : 'Indica una referencia para ubicar tu domicilio.';
+            setFieldError('reference', msg);
+            return !msg;
+        }
+        return true;
+    };
+
+    form.addEventListener?.('input', (event) => {
+        const fieldName = event.target?.name;
+        if (fieldName && ['customer_name', 'customer_phone', 'address', 'reference'].includes(fieldName)) {
+            if (checkoutPage.querySelector?.(`[data-field-group="${fieldName}"].has-error`)) {
+                validateSingleField(fieldName);
+            }
+        }
+    });
+
+    form.addEventListener?.('change', (event) => {
+        if (event.target?.name === 'fulfillment') {
+            setFieldError('address', '');
+            setFieldError('reference', '');
+            setFieldError('delivery_quote', '');
+            if (formErrorsNode && formErrorsNode.dataset?.clientValidation === 'true') {
+                formErrorsNode.textContent = '';
+                formErrorsNode.hidden = true;
+                delete formErrorsNode.dataset.clientValidation;
+            }
+        }
+    });
+
+    form.addEventListener?.('storefront:delivery-quote', (event) => {
+        if (event.detail && ['free', 'paid'].includes(event.detail.coverage)) {
+            setFieldError('delivery_quote', '');
+            if (String(form.elements?.namedItem?.('address')?.value ?? '').trim()) {
+                setFieldError('address', '');
+            }
+            if (formErrorsNode && formErrorsNode.dataset?.clientValidation === 'true') {
+                const stillHasErrors = Boolean(checkoutPage.querySelector?.('.checkout-field-group.has-error'));
+                if (!stillHasErrors) {
+                    formErrorsNode.textContent = '';
+                    formErrorsNode.hidden = true;
+                    delete formErrorsNode.dataset.clientValidation;
+                }
+            }
+        }
+    });
+
+    form.addEventListener?.('submit', (event) => {
+        if (submitBtn?.disabled) return;
+        syncNotesCounter();
+
+        const storedCart = readStoredCart();
+        if (storedCart.length === 0) return;
+
+        const issues = [];
+        let firstFocus = null;
+
+        if (!validateSingleField('customer_name')) {
+            issues.push('Indica tu nombre completo.');
+            firstFocus ??= form.elements?.namedItem?.('customer_name');
+        }
+        if (!validateSingleField('customer_phone')) {
+            issues.push(checkoutPage.querySelector?.('[data-field-error="customer_phone"]')?.textContent || 'Ingresa un WhatsApp válido.');
+            firstFocus ??= form.elements?.namedItem?.('customer_phone');
+        }
+
+        const isDelivery = form.querySelector?.('input[name="fulfillment"]:checked')?.value === 'delivery';
+        if (isDelivery) {
+            if (!validateSingleField('address')) {
+                issues.push('Indica tu dirección de entrega.');
+                firstFocus ??= deliveryAddressInput;
+            }
+            if (!validateSingleField('reference')) {
+                issues.push('Indica una referencia del domicilio.');
+                firstFocus ??= form.elements?.namedItem?.('reference');
+            }
+
+            const outOfCoverage = Boolean(costWarningNode && !costWarningNode.hidden);
+            const coverage = String(form.dataset?.deliveryQuoteCoverage ?? '');
+            const statusText = String(deliveryStatusNode?.textContent ?? '');
+            const isQuoting = statusText.toLowerCase().includes('calculando');
+
+            if (outOfCoverage) {
+                const msg = 'La dirección supera la zona de cobertura automática. Elige otro punto o cambia a Recoger en tienda.';
+                setFieldError('delivery_quote', msg);
+                issues.push(msg);
+                firstFocus ??= deliveryAddressInput;
+            } else if (isQuoting || !['free', 'paid'].includes(coverage)) {
+                const msg = isQuoting
+                    ? 'Esperando la cotización de delivery. Intenta nuevamente en un instante.'
+                    : 'Selecciona tu ubicación exacta en el mapa para cotizar el delivery.';
+                setFieldError('delivery_quote', msg);
+                issues.push(msg);
+                firstFocus ??= deliveryAddressInput;
+            } else {
+                setFieldError('delivery_quote', '');
+            }
+        } else {
+            setFieldError('address', '');
+            setFieldError('reference', '');
+            setFieldError('delivery_quote', '');
+        }
+
+        if (issues.length > 0) {
+            event.preventDefault();
+            event.stopImmediatePropagation?.();
+            if (formErrorsNode) {
+                formErrorsNode.textContent = issues[0];
+                formErrorsNode.hidden = false;
+                formErrorsNode.dataset.clientValidation = 'true';
+            }
+            firstFocus?.focus?.();
+            firstFocus?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+            return;
+        }
+
+        clearAllFieldErrors();
+        if (formErrorsNode && formErrorsNode.dataset?.clientValidation === 'true') {
+            formErrorsNode.textContent = '';
+            formErrorsNode.hidden = true;
+            delete formErrorsNode.dataset.clientValidation;
+        }
+    }, true);
+}
+
 export function initStorefrontCatalog(doc = document, win = window) {
     initPizzaConfiguratorUI(doc, win);
+    initCheckoutAndCartUI(doc, win);
 
     const root = doc.querySelector('[data-storefront-catalog-root]');
     if (root?.dataset?.catalogUiReady === 'true') return;
