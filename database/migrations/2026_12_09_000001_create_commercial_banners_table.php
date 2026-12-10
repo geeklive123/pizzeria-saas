@@ -28,7 +28,7 @@ return new class extends Migration
             $table->timestamp('starts_at')->nullable();
             $table->timestamp('ends_at')->nullable();
             $table->timestamps();
-            $table->index(['company_id', 'placement', 'is_active', 'sort_order']);
+            $table->index(['company_id', 'placement', 'is_active', 'sort_order'], 'cb_company_placement_active_order_idx');
         });
     }
 
