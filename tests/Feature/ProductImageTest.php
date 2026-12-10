@@ -13,7 +13,9 @@ use App\Models\Membership;
 use App\Models\Product;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\ProductImageOptimizer;
 use App\Services\StorefrontCatalogService;
+use App\Support\ProductImageVariants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -44,6 +46,10 @@ class ProductImageTest extends TestCase
         $product = Product::query()->where('name', 'Pizza imagen')->firstOrFail();
         $old = $product->image_path;
         Storage::disk('product_images')->assertExists($old);
+        if (app(ProductImageOptimizer::class)->supported()) {
+            $disk = Storage::disk('product_images');
+            $disk->assertExists(ProductImageVariants::storefrontPath($old, $disk->lastModified($old), $disk->size($old), 480));
+        }
         $variants = $product->variants()->orderBy('sort_order')->get();
         $item = $variants[0]->inventoryItem()->firstOrFail();
         InventoryStock::factory()->create(['company_id' => $company->id, 'branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'quantity' => '17.000']);
@@ -63,6 +69,10 @@ class ProductImageTest extends TestCase
         $this->assertNotSame($old, $new);
         Storage::disk('product_images')->assertMissing($old);
         Storage::disk('product_images')->assertExists($new);
+        if (app(ProductImageOptimizer::class)->supported()) {
+            $disk = Storage::disk('product_images');
+            $disk->assertExists(ProductImageVariants::storefrontPath($new, $disk->lastModified($new), $disk->size($new), 800));
+        }
         $this->assertSame($variants->pluck('ulid')->all(), $product->variants()->orderBy('sort_order')->pluck('ulid')->all());
         $this->assertSame(['25.00', '40.00'], $product->variants()->orderBy('sort_order')->pluck('price')->all());
         $this->assertDatabaseHas('inventory_stocks', ['inventory_item_id' => $item->id, 'quantity' => '17.000']);
@@ -89,6 +99,20 @@ class ProductImageTest extends TestCase
         $this->assertSame($product->image_url, $product->variants[0]->product->image_url);
         $this->assertSame($product->image_url, $product->variants[1]->product->image_url);
         Storage::disk('product_images')->assertExists($product->image_path);
+    }
+
+    public function test_upload_keeps_original_when_optimization_is_unavailable(): void
+    {
+        [$company, $branch, $owner] = $this->context();
+        $this->mock(ProductImageOptimizer::class, function ($mock): void {
+            $mock->shouldReceive('optimize')->once()->andThrow(new \RuntimeException('WebP unavailable'));
+        });
+        $this->asContext($owner, $company, $branch)->post(route('products.store'), [
+            ...$this->payload(), 'image' => UploadedFile::fake()->image('photo.jpg'),
+        ])->assertSessionHasNoErrors();
+        $product = Product::query()->where('name', 'Pizza imagen')->firstOrFail();
+        Storage::disk('product_images')->assertExists($product->image_path);
+        $this->assertNull((new ProductImageVariants)->storefront($product->image_path)['srcset']);
     }
 
     public function test_invalid_and_oversized_files_are_rejected(): void

@@ -8,6 +8,7 @@ use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
+use App\Services\ProductImageOptimizer;
 use App\Services\SellableAvailabilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +98,14 @@ class ProductController extends Controller
                 $disk->delete($newPath);
             }
             throw $exception;
+        }
+
+        if ($newPath) {
+            try {
+                app(ProductImageOptimizer::class)->optimize($newPath);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         }
 
         if ($oldPath && ($newPath || $request->boolean('remove_image'))) {

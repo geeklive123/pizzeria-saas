@@ -15,6 +15,44 @@ class ProductImageVariants
         return 'thumbnails/'.sha1($path.'|'.$modified.'|'.$bytes).'-'.$width.'.webp';
     }
 
+    public static function storefrontPath(string $path, int $modified, int $bytes, int $width): string
+    {
+        return 'storefront-v1/'.sha1($path.'|'.$modified.'|'.$bytes.'|webp82').'-'.$width.'.webp';
+    }
+
+    /** @return array{srcset:?string} */
+    public function storefront(?string $path): array
+    {
+        if (! $path) {
+            return ['srcset' => null];
+        }
+        try {
+            $disk = Storage::disk('product_images');
+            if (! $disk->exists($path)) {
+                return ['srcset' => null];
+            }
+            $modified = $disk->lastModified($path);
+            $bytes = $disk->size($path);
+            $sources = [];
+            foreach ([480, 800] as $maximum) {
+                $variant = self::storefrontPath($path, $modified, $bytes, $maximum);
+                if (! $disk->exists($variant) || $disk->size($variant) >= $bytes) {
+                    continue;
+                }
+                $size = @getimagesize($disk->path($variant));
+                if (! $size || ($size['mime'] ?? null) !== 'image/webp' || $size[0] < 1) {
+                    continue;
+                }
+                $sources[$size[0]] = $disk->url($variant).' '.$size[0].'w';
+            }
+            ksort($sources);
+
+            return ['srcset' => $sources ? implode(', ', $sources) : null];
+        } catch (Throwable) {
+            return ['srcset' => null];
+        }
+    }
+
     /** @return array{card:string, modal:string, srcset:?string} */
     public function resolve(?string $path): array
     {
