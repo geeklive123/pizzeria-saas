@@ -7,7 +7,7 @@
     <meta name="description" content="Carta artesanal y pedidos de {{ $company->name }}.">
     <title>@yield('title', 'Tienda') · {{ $company->name }}</title>
     @vite(['resources/css/storefront.css', 'resources/js/storefront.js'])
-    <script type="module" src="{{ asset('js/storefront-catalog.js') }}"></script>
+    <script type="module" src="{{ asset('js/storefront-catalog.js') }}?v={{ @filemtime(public_path('js/storefront-catalog.js')) ?: '004b' }}"></script>
 </head>
 @php
     $currentPage = trim($__env->yieldContent('page', 'default'));
@@ -129,14 +129,193 @@
 
 <div class="toast" data-toast role="status" aria-live="polite"></div>
 @if(config('storefront.online_configured_pizza_enabled'))
-    <dialog data-online-pizza-dialog data-options-url="{{ route('storefront.pizza.options') }}" data-preview-url="{{ route('storefront.pizza.preview') }}" aria-labelledby="online-pizza-title">
-        <form data-online-pizza-form>
-            <h2 id="online-pizza-title">Configurar pedido</h2>
-            <div data-online-pizza-fields></div>
-            <p data-online-pizza-error role="alert"></p>
-            <p data-online-pizza-price></p>
-            <button type="button" data-online-pizza-close>Cancelar</button>
-            <button type="submit">Agregar al carrito</button>
+    @php
+        $pizzaModifierCatalog = \App\Models\ModifierOption::query()
+            ->forCompany($company)
+            ->where('is_active', true)
+            ->whereHas('modifier', fn ($query) => $query
+                ->where('is_active', true)
+                ->whereIn('purpose', [
+                    \App\Enums\ProductModifierPurpose::OrderModifier->value,
+                    \App\Enums\ProductModifierPurpose::ToppingCatalog->value,
+                ]))
+            ->with([
+                'modifier',
+                'sizeRules',
+                'inventoryItem.inventoryStocks' => fn ($query) => $query->where('branch_id', $branch->getKey()),
+                'inventoryItem.inventoryBatches' => fn ($query) => $query->where('branch_id', $branch->getKey())->where('quantity_remaining', '>', 0),
+                'inventoryItem.inventoryReservations' => fn ($query) => $query->where('branch_id', $branch->getKey())->where('status', \App\Enums\InventoryReservationStatus::Reserved->value),
+                'ingredient.inventoryItem.inventoryStocks' => fn ($query) => $query->where('branch_id', $branch->getKey()),
+                'ingredient.inventoryItem.inventoryBatches' => fn ($query) => $query->where('branch_id', $branch->getKey())->where('quantity_remaining', '>', 0),
+                'ingredient.inventoryItem.inventoryReservations' => fn ($query) => $query->where('branch_id', $branch->getKey())->where('status', \App\Enums\InventoryReservationStatus::Reserved->value),
+            ])
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $inventoryAvailabilitySvc = app(\App\Services\InventoryAvailabilityService::class);
+        $pizzaModifierMeta = [];
+        foreach ($pizzaModifierCatalog as $modifierOption) {
+            $optInv = $modifierOption->inventoryItem ?? $modifierOption->ingredient?->inventoryItem;
+            $optStatus = 'available';
+            $optStatusLabel = 'Disponible';
+            $optAvailable = true;
+            if ($modifierOption->type === \App\Enums\ModifierOptionType::Add && $optInv) {
+                if (! $optInv->is_active) {
+                    $optStatus = 'unavailable';
+                    $optStatusLabel = 'Sin stock';
+                    $optAvailable = false;
+                } elseif ($optInv->inventoryStocks->isNotEmpty() || $optInv->inventoryBatches->isNotEmpty()) {
+                    $optStock = $optInv->inventoryStocks->firstWhere('branch_id', $branch->getKey());
+                    $optBatches = $optInv->inventoryBatches->where('branch_id', $branch->getKey());
+                    $optReserved = $inventoryAvailabilitySvc->reservedQuantity($optInv->inventoryReservations);
+                    $optCalc = $inventoryAvailabilitySvc->forStock($optStock, $optBatches, $optReserved);
+                    $optReq = (float) ($modifierOption->quantity ?? 0);
+                    $optAvailQty = (float) $optCalc->availableQuantity;
+                    if ($optAvailQty <= 0 || ($optReq > 0 && $optAvailQty < $optReq)) {
+                        $optStatus = 'unavailable';
+                        $optStatusLabel = 'Sin stock';
+                        $optAvailable = false;
+                    } elseif ($optReq > 0 && ($optAvailQty / $optReq) <= 3) {
+                        $optStatus = 'limited';
+                        $optStatusLabel = 'Pocas unidades';
+                    }
+                }
+            }
+            $sizePrices = [];
+            foreach ($modifierOption->sizeRules as $sizeRule) {
+                if ($sizeRule->price_delta !== null) {
+                    $sizePrices[$sizeRule->size_key] = (string) $sizeRule->price_delta;
+                }
+            }
+            $pizzaModifierMeta[$modifierOption->ulid] = [
+                'name' => $modifierOption->name,
+                'group' => $modifierOption->modifier?->name ?? 'Extras',
+                'purpose' => $modifierOption->modifier?->purpose?->value ?? 'order_modifier',
+                'type' => $modifierOption->type->value,
+                'price_delta' => (string) ($modifierOption->price_delta ?? '0.00'),
+                'size_prices' => $sizePrices,
+                'status' => $optStatus,
+                'status_label' => $optStatusLabel,
+                'available' => $optAvailable,
+            ];
+        }
+
+        $pizzaCatalogMeta = [];
+        $sizeKeySvc = app(\App\Services\VariantSizeKeyService::class);
+        $imgVariantsSvc = app(\App\Support\ProductImageVariants::class);
+        foreach ($headerCategories as $catItem) {
+            if (! $catItem->relationLoaded('products')) {
+                continue;
+            }
+            foreach ($catItem->products as $prodItem) {
+                if ($prodItem->type !== \App\Enums\ProductType::Pizza) {
+                    continue;
+                }
+                $webpData = $imgVariantsSvc->storefront($prodItem->image_path);
+                $resolvedData = $imgVariantsSvc->resolve($prodItem->image_path);
+                $prodVariantsMeta = [];
+                foreach ($prodItem->variants as $varItem) {
+                    $varAvail = isset($variantAvailability) ? $variantAvailability->get($varItem->ulid) : null;
+                    $prodVariantsMeta[] = [
+                        'ulid' => $varItem->ulid,
+                        'name' => $varItem->name,
+                        'size' => $sizeKeySvc->fromVariant($varItem),
+                        'price' => (string) $varItem->price,
+                        'status' => $varAvail?->status->value ?? 'untracked',
+                        'status_label' => $varAvail?->status->label() ?? 'Disponible',
+                        'unavailable' => $varAvail?->status === \App\Enums\MenuAvailabilityStatus::Unavailable,
+                    ];
+                }
+                $pizzaCatalogMeta[$prodItem->name] = [
+                    'name' => $prodItem->name,
+                    'description' => \App\Support\StorefrontCatalogPresenter::description($prodItem->description) ?: 'Masa madre artesanal horneada al momento con ingredientes frescos.',
+                    'image_url' => $prodItem->image_url,
+                    'modal_url' => $resolvedData['modal'] ?? $prodItem->image_url,
+                    'srcset' => $webpData['srcset'] ?? null,
+                    'fallback_src' => asset('images/product-placeholder.svg'),
+                    'variants' => $prodVariantsMeta,
+                ];
+            }
+        }
+    @endphp
+    <dialog
+        class="pizza-configurator-modal"
+        data-online-pizza-dialog
+        data-options-url="{{ route('storefront.pizza.options') }}"
+        data-preview-url="{{ route('storefront.pizza.preview') }}"
+        aria-labelledby="online-pizza-title"
+    >
+        <script type="application/json" data-pizza-configurator-meta>@json(['modifiers' => $pizzaModifierMeta, 'products' => $pizzaCatalogMeta, 'placeholder' => asset('images/product-placeholder.svg')])</script>
+
+        <form class="pizza-config-form" data-online-pizza-form>
+            <button class="pizza-config-close" type="button" data-online-pizza-close aria-label="Cerrar configurador">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <div class="pizza-config-layout">
+                <aside class="pizza-config-visual" aria-hidden="true">
+                    <div class="pizza-config-photo-frame">
+                        <img
+                            class="pizza-config-photo"
+                            data-pizza-config-photo
+                            src="{{ asset('images/product-placeholder.svg') }}"
+                            alt=""
+                            decoding="async"
+                        >
+                    </div>
+                </aside>
+
+                <div class="pizza-config-main">
+                    <div class="pizza-config-scroll" data-pizza-config-scroll>
+                        <header class="pizza-config-header">
+                            <h2 id="online-pizza-title" data-pizza-config-title>Configurar pedido</h2>
+                            <p class="pizza-config-description" data-pizza-config-desc></p>
+                        </header>
+
+                        <section class="pizza-config-section" data-pizza-sizes-section hidden aria-labelledby="pizza-sizes-heading">
+                            <div class="pizza-config-section-head">
+                                <h3 id="pizza-sizes-heading">Elige tu tamaño</h3>
+                            </div>
+                            <div class="pizza-size-cards" data-pizza-size-cards role="radiogroup" aria-labelledby="pizza-sizes-heading"></div>
+                        </section>
+
+                        <div class="pizza-config-fields" data-online-pizza-fields></div>
+
+                        <p class="pizza-config-error" data-online-pizza-error role="alert"></p>
+                        <p class="sr-only" data-online-pizza-price></p>
+                    </div>
+
+                    <footer class="pizza-config-footer">
+                        <div class="pizza-config-qty-block" data-pizza-qty-block>
+                            <span class="pizza-config-qty-label">Cantidad</span>
+                            <div class="pizza-config-stepper" role="group" aria-label="Cantidad del producto">
+                                <button type="button" class="pizza-stepper-btn" data-pizza-qty-minus aria-label="Disminuir cantidad">−</button>
+                                <output class="pizza-stepper-value" data-pizza-qty-value aria-live="polite">1</output>
+                                <button type="button" class="pizza-stepper-btn" data-pizza-qty-plus aria-label="Aumentar cantidad">+</button>
+                            </div>
+                        </div>
+
+                        <div class="pizza-config-total-block">
+                            <span class="pizza-config-total-label">Total del pedido</span>
+                            <strong class="pizza-config-total-amount" data-pizza-total-display>Bs —</strong>
+                        </div>
+
+                        <button class="pizza-config-submit" type="submit" data-pizza-submit-btn>
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="9" cy="20" r="1.6"/>
+                                <circle cx="17" cy="20" r="1.6"/>
+                                <path d="M3 4h2.4l2.2 10.4a1.6 1.6 0 0 0 1.6 1.3h7.9a1.6 1.6 0 0 0 1.5-1.1L21 7H6.2"/>
+                            </svg>
+                            <span data-pizza-submit-label>Agregar al pedido</span>
+                            <span class="pizza-submit-sep" aria-hidden="true">·</span>
+                            <span data-pizza-submit-price>Bs —</span>
+                        </button>
+                    </footer>
+                </div>
+            </div>
         </form>
     </dialog>
 @endif
