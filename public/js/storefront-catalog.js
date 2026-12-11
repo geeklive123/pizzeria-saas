@@ -219,6 +219,7 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
     const renderFooterState = () => {
         const isPromo = activeContext.kind === 'promotion';
         const qty = isPromo ? 1 : selectedQuantity;
+        if (dialog.dataset) dialog.dataset.previewQuantity = String(qty);
         if (qtyBlock) qtyBlock.hidden = isPromo;
         if (qtyValue) qtyValue.textContent = String(selectedQuantity);
         if (qtyMinus) qtyMinus.disabled = isPromo || selectedQuantity <= 1;
@@ -230,7 +231,7 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
         const hasVerifiedPrice = typeof currentQuoteState.unitCents === 'bigint';
         const displayPrice = hasVerifiedPrice
             ? formatBsFixed(currentQuoteState.unitCents * BigInt(qty))
-            : 'Calculando…';
+            : (currentQuoteState.status === 'pending' || currentQuoteState.status === 'idle' ? 'Calculando…' : 'Precio no disponible');
 
         if (totalDisplay) totalDisplay.textContent = displayPrice;
         if (submitPrice) submitPrice.textContent = displayPrice;
@@ -246,6 +247,7 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
         if (selectedQuantity > 1) {
             selectedQuantity -= 1;
             renderFooterState();
+            requestLivePreviewPrice();
         }
     });
 
@@ -254,6 +256,7 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
         if (selectedQuantity < MAX_PRODUCT_QTY) {
             selectedQuantity += 1;
             renderFooterState();
+            requestLivePreviewPrice();
         }
     });
 
@@ -381,6 +384,10 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
         return {
             ...(activeContext.kind === 'promotion' ? { promotion_variant: activeContext.variantUlid } : {}),
             pizzas,
+            quantity: activeContext.kind === 'promotion' ? 1 : selectedQuantity,
+            cart: readStoredCart().filter((item) => !activeContext.editingLineId || (item.lineId || item.variantUlid) !== activeContext.editingLineId)
+                .map((item) => ({ variant_ulid: item.variantUlid, quantity: item.quantity,
+                    ...(item.configuration ? { configuration: item.configuration } : {}) })),
         };
     };
 
@@ -417,22 +424,6 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
         }
 
         const signature = JSON.stringify(payload);
-
-        // 1. Reuse verified server quote from session cache if identical payload was already quoted (zero duplicate POSTs).
-        if (previewCache.has(signature)) {
-            if (previewDebounceTimer !== null) {
-                win.clearTimeout?.(previewDebounceTimer);
-                previewDebounceTimer = null;
-            }
-            if (previewAbortController) {
-                try { previewAbortController.abort(); } catch { /* ignore */ }
-                previewAbortController = null;
-                inFlightSignature = null;
-            }
-            previewRequestSeq += 1;
-            applyQuoteResult(signature, previewCache.get(signature));
-            return;
-        }
 
         // 2. If the exact same payload is already in flight, do not send a duplicate request.
         if (inFlightSignature === signature) {
@@ -471,7 +462,11 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
         renderFooterState();
 
         const previewUrl = dialog.dataset?.previewUrl;
-        if (!previewUrl || typeof win.fetch !== 'function') return;
+        if (!previewUrl || typeof win.fetch !== 'function') {
+            applyQuoteResult(signature, { status: 'invalid', unitCents: null, unitPriceStr: null,
+                checkoutSupported: false, message: 'No se pudo consultar el precio. Inténtalo nuevamente.' });
+            return;
+        }
 
         const executeFetch = async () => {
             previewDebounceTimer = null;
@@ -479,10 +474,11 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
             const controller = typeof win.AbortController === 'function' ? new win.AbortController() : null;
             previewAbortController = controller;
             inFlightSignature = signature;
+            let timeoutId = null;
 
             try {
                 const csrf = doc.querySelector?.('meta[name="csrf-token"]')?.content || '';
-                const res = await win.fetch(previewUrl, {
+                const request = win.fetch(previewUrl, {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: {
@@ -493,6 +489,10 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
                     body: signature,
                     ...(controller ? { signal: controller.signal } : {}),
                 });
+                const timeout = new Promise((_, reject) => {
+                    timeoutId = win.setTimeout(() => reject(new Error('preview_timeout')), 15000);
+                });
+                const res = await Promise.race([request, timeout]);
 
                 const data = await res.json().catch(() => ({}));
                 // Guarantee an older response never overwrites a newer quote or a changed form state.
@@ -528,6 +528,7 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
                 applyQuoteResult(signature, entry);
             } catch (err) {
                 if (err?.name === 'AbortError' || seq !== previewRequestSeq) return;
+                if (err?.message === 'preview_timeout') controller?.abort();
                 currentQuoteState = {
                     status: 'invalid',
                     signature,
@@ -539,6 +540,7 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
                 if (errorEl) errorEl.textContent = currentQuoteState.message;
                 renderFooterState();
             } finally {
+                if (timeoutId !== null) win.clearTimeout(timeoutId);
                 if (inFlightSignature === signature) {
                     inFlightSignature = null;
                 }
@@ -830,16 +832,17 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
         const buildModifierPriceText = (modMeta, type) => {
             if (type === 'remove') return 'Sin cargo';
             if (!modMeta) return '';
-            const rawPrice = (modMeta.purpose === 'topping_catalog' && activeContext.sizeKey && modMeta.size_prices?.[activeContext.sizeKey])
-                ? modMeta.size_prices[activeContext.sizeKey]
-                : modMeta.price_delta;
+            const sizeKey = fieldset.dataset?.size || activeContext.sizeKey;
+            const hasSizePrices = modMeta.purpose === 'topping_catalog' && Object.keys(modMeta.size_prices || {}).length > 0;
+            const rawPrice = hasSizePrices ? modMeta.size_prices?.[sizeKey] : modMeta.price_delta;
+            if (rawPrice === null || rawPrice === undefined || rawPrice === '') return 'Precio no disponible';
             const cents = parseMoneyCents(rawPrice);
-            return cents > 0n ? `+ ${formatBsFixed(cents)}` : 'Incluido';
+            return cents > 0n ? `+ ${formatBsFixed(cents)}` : 'Precio no disponible';
         };
 
         const decorateCheckboxRow = (item) => {
             const { input, label, modMeta, rawName, type } = item;
-            const isUnavailable = Boolean(modMeta && modMeta.available === false);
+            const isUnavailable = Boolean(modMeta && modMeta.available === false && input.dataset?.purpose !== 'topping_catalog');
             const currentCount = input.checked ? 1 : 0;
             if (isUnavailable && currentCount === 0) {
                 input.disabled = true;
@@ -876,7 +879,8 @@ export function initPizzaConfiguratorUI(doc = document, win = window) {
 
             const priceTag = doc.createElement('span');
             priceTag.className = 'pizza-mod-price';
-            priceTag.textContent = buildModifierPriceText(modMeta, type);
+            priceTag.textContent = input.dataset?.purpose === 'topping_catalog' && input.dataset.onlinePrice
+                ? `+ ${formatBsFixed(parseMoneyCents(input.dataset.onlinePrice))}` : buildModifierPriceText(modMeta, type);
 
             label.appendChild(left);
             label.appendChild(priceTag);
@@ -1780,6 +1784,68 @@ export function initQrAndConfirmationUI(doc = document, win = window) {
         return `Bs ${match[1]}.${(match[2] ?? '').padEnd(2, '0')}`;
     };
 
+    const createConfirmedWhatsappLoader = (endpointUrl, whatsappBtn, readKey) => {
+        let fetchedKey = null;
+        return () => {
+            if (!whatsappBtn || !endpointUrl || typeof win.fetch !== 'function') return;
+            const key = readKey();
+            if (!key || typeof key !== 'string') {
+                whatsappBtn.hidden = true;
+                whatsappBtn.removeAttribute?.('href');
+                return;
+            }
+            if (fetchedKey === key) return;
+            fetchedKey = key;
+
+            const csrf = doc.querySelector?.('meta[name="csrf-token"]')?.getAttribute?.('content')
+                || doc.querySelector?.('meta[name="csrf-token"]')?.content
+                || '';
+
+            win.fetch(endpointUrl, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                },
+                body: JSON.stringify({ idempotency_key: key }),
+            })
+                .then((res) => (res.ok ? res.json() : null))
+                .then((payload) => {
+                    const url = payload?.available === true && typeof payload.whatsapp_url === 'string'
+                        ? payload.whatsapp_url
+                        : '';
+                    if (url.startsWith('https://wa.me/')) {
+                        whatsappBtn.setAttribute?.('href', url);
+                        if ('href' in whatsappBtn) whatsappBtn.href = url;
+                        whatsappBtn.hidden = false;
+                    } else {
+                        whatsappBtn.hidden = true;
+                        whatsappBtn.removeAttribute?.('href');
+                    }
+                })
+                .catch(() => {
+                    fetchedKey = null;
+                    whatsappBtn.hidden = true;
+                });
+        };
+    };
+
+    const readActiveConfirmationKey = () => {
+        try {
+            const sessionKey = win.sessionStorage?.getItem?.('masa-y-mana-confirmation-key');
+            if (sessionKey) return sessionKey;
+        } catch { /* ignore */ }
+        try {
+            const rawPrep = win.localStorage?.getItem?.('masa-y-mana-delivery-preparation-v1');
+            if (rawPrep) {
+                const parsed = JSON.parse(rawPrep);
+                if (typeof parsed?.key === 'string' && parsed.key) return parsed.key;
+            }
+        } catch { /* ignore */ }
+        return '';
+    };
+
     // 1. Confirmation page ([data-final-confirmation]) — Estado 03 exclusively after server verification
     const finalPage = doc.querySelector?.('[data-final-confirmation]');
     if (finalPage) {
@@ -1794,6 +1860,12 @@ export function initQrAndConfirmationUI(doc = document, win = window) {
         const cleanOrderNode = finalPage.querySelector?.('[data-final-order-clean]');
         const cleanAmountNode = finalPage.querySelector?.('[data-final-amount-clean]');
         const cleanModeNode = finalPage.querySelector?.('[data-final-mode-clean]');
+        const finalWhatsappBtn = finalPage.querySelector?.('[data-confirmed-whatsapp-btn]');
+        const loadFinalWhatsapp = createConfirmedWhatsappLoader(
+            finalPage.dataset?.whatsappUrl || finalPage.getAttribute?.('data-whatsapp-url') || '',
+            finalWhatsappBtn,
+            readActiveConfirmationKey,
+        );
 
         const syncFinalConfirmationState = () => {
             const statusText = String(finalStatus?.textContent ?? '').trim();
@@ -1807,8 +1879,11 @@ export function initQrAndConfirmationUI(doc = document, win = window) {
                 if (verifyingView) verifyingView.hidden = true;
                 if (errorView) errorView.hidden = true;
                 if (confirmedView) confirmedView.hidden = false;
+                loadFinalWhatsapp();
                 return;
             }
+
+            if (finalWhatsappBtn) finalWhatsappBtn.hidden = true;
 
             const isError = /no encontramos|no pudimos verificar/i.test(statusText);
             if (isError) {
@@ -1844,6 +1919,12 @@ export function initQrAndConfirmationUI(doc = document, win = window) {
         const outOrder = paymentSuccess.querySelector?.('[data-confirmed-order-val]');
         const outAmount = paymentSuccess.querySelector?.('[data-confirmed-amount-val]');
         const outMode = paymentSuccess.querySelector?.('[data-confirmed-mode-val]');
+        const inlineWhatsappBtn = paymentSuccess.querySelector?.('[data-confirmed-whatsapp-btn]');
+        const loadInlineWhatsapp = createConfirmedWhatsappLoader(
+            paymentSuccess.dataset?.whatsappUrl || paymentSuccess.getAttribute?.('data-whatsapp-url') || '',
+            inlineWhatsappBtn,
+            readActiveConfirmationKey,
+        );
 
         const syncInlineSuccess = () => {
             const nextOrder = formatConfirmedOrder(payOrder?.textContent);
@@ -1852,6 +1933,11 @@ export function initQrAndConfirmationUI(doc = document, win = window) {
             if (outOrder && outOrder.textContent !== nextOrder) outOrder.textContent = nextOrder;
             if (outAmount && outAmount.textContent !== nextAmount) outAmount.textContent = nextAmount;
             if (outMode && outMode.textContent !== nextMode) outMode.textContent = nextMode;
+            if (!paymentSuccess.hidden && nextOrder !== '—') {
+                loadInlineWhatsapp();
+            } else if (inlineWhatsappBtn) {
+                inlineWhatsappBtn.hidden = true;
+            }
         };
 
         if (typeof win.MutationObserver === 'function') {

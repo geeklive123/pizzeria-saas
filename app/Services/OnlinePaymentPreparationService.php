@@ -102,14 +102,32 @@ class OnlinePaymentPreparationService
                 $total = BigDecimal::zero();
                 foreach ($lines as $line) {
                     $variant = $variants->get($variantsById[$line->product_variant_id]->ulid);
+                    $configurationService = app(OnlinePizzaConfiguration::class);
                     try {
                         $current = $line->configuration !== null
-                            ? app(OnlinePizzaConfiguration::class)->calculate($company, $variant, $line->configuration['selection'] ?? []) : null;
-                    } catch (\DomainException $exception) {
-                        throw ValidationException::withMessages(['items' => 'La configuración cambió. Inicia una nueva preparación.']);
+                            ? $configurationService->calculate($company, $variant, $line->configuration['selection'] ?? []) : null;
+                    } catch (\DomainException) {
+                        $current = null;
                     }
-                    if ($current !== null && ! app(OnlinePizzaConfiguration::class)->matches($line->configuration, $current)) {
-                        throw ValidationException::withMessages(['items' => 'La configuración cambió. Inicia una nueva preparación.']);
+                    if ($line->configuration !== null && ($current === null || ! $configurationService->matches($line->configuration, $current))) {
+                        // The reservation verifier above must already have checked the original order.
+                        // Only a previously issued intent may use the historical pricing rules.
+                        $issued = $preparation->pos_order_id && DB::table('online_qr_operations as operation')
+                            ->join('dynamic_qr_intents as intent', 'intent.id', '=', 'operation.dynamic_qr_intent_id')
+                            ->where('operation.online_order_request_id', $preparation->id)
+                            ->where('operation.company_id', $company->id)->where('operation.branch_id', $branch->id)
+                            ->whereColumn('intent.company_id', 'operation.company_id')->whereColumn('intent.branch_id', 'operation.branch_id')
+                            ->whereIn('intent.generation_phase', ['send_armed', 'generated', 'generation_unknown'])->exists();
+                        try {
+                            $current = $issued ? app(PizzaExtraEligibility::class)->withLegacy(
+                                fn () => $configurationService->calculate($company, $variant, $line->configuration['selection'] ?? [])
+                            ) : null;
+                        } catch (\DomainException) {
+                            $current = null;
+                        }
+                        if ($current === null || ! $configurationService->matches($line->configuration, $current)) {
+                            throw ValidationException::withMessages(['items' => 'La configuracion cambio. Inicia una nueva preparacion.']);
+                        }
                     }
                     if (! BigDecimal::of($current['unit_price'] ?? $variant->price)->isEqualTo($line->unit_price)) {
                         throw ValidationException::withMessages(['items' => 'Los precios cambiaron. Inicia una nueva preparación.']);

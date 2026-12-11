@@ -5,14 +5,17 @@ namespace App\Http\Controllers;
 use App\Actions\PrintTestPageAction;
 use App\Actions\UpdatePrinterSettingsAction;
 use App\Actions\UpdateSettingsAction;
+use App\Actions\UpdateStorefrontSettingsAction;
 use App\Enums\PrintAttemptStatus;
 use App\Enums\PrinterPurpose;
 use App\Http\Requests\ChargeModeRequest;
 use App\Http\Requests\SettingsRequest;
+use App\Http\Requests\StorefrontSettingsRequest;
 use App\Models\PrintAttempt;
 use App\Models\PrinterSetting;
 use App\Services\PrintAgentStatusService;
 use App\Services\PrinterSettingsService;
+use App\Support\StorefrontFooterData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -33,6 +36,8 @@ class SettingsController extends Controller
         return view('settings.edit', [
             'company' => $this->company(),
             'branch' => $this->branch(),
+            'storefrontSettings' => StorefrontFooterData::formValues($this->company(), $this->branch()),
+            'storefrontPreview' => StorefrontFooterData::forStorefront($this->company(), $this->branch(), request()->getHost()),
             'kitchenPrinter' => $printers->get($this->company(), $this->branch(), PrinterPurpose::Kitchen),
             'ticketPrinter' => $printers->get($this->company(), $this->branch(), PrinterPurpose::CustomerTicket),
             'printAgent' => $agent,
@@ -57,6 +62,15 @@ class SettingsController extends Controller
         $this->company()->update(['table_charge_mode' => $request->validated('table_charge_mode')]);
 
         return back()->with('success', 'Modo de cobro actualizado para nuevas mesas.');
+    }
+
+    public function updateStorefront(StorefrontSettingsRequest $request, UpdateStorefrontSettingsAction $action): RedirectResponse
+    {
+        Gate::authorize('update', $this->company());
+        Gate::authorize('update', $this->branch());
+        $action->execute($this->company(), $this->branch(), $request->validated());
+
+        return back()->with('success', 'Configuración de tienda online actualizada correctamente.');
     }
 
     public function printTest(string $purpose, PrintTestPageAction $action): RedirectResponse

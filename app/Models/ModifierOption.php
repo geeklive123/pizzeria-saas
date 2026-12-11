@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'product_modifier_id', 'name', 'description', 'type', 'price_delta', 'inventory_item_id', 'ingredient_id', 'quantity', 'unit_id', 'is_active', 'sort_order'])]
+#[Fillable(['company_id', 'product_modifier_id', 'name', 'description', 'type', 'price_delta', 'inventory_item_id', 'ingredient_id', 'quantity', 'unit_id', 'is_active', 'sort_order', 'is_pizza_extra'])]
 class ModifierOption extends Model
 {
     use BelongsToCompany, HasUlids;
@@ -77,6 +77,7 @@ class ModifierOption extends Model
             'price_delta' => 'decimal:2',
             'quantity' => 'decimal:3',
             'is_active' => 'boolean',
+            'is_pizza_extra' => 'boolean',
             'sort_order' => 'integer',
         ];
     }

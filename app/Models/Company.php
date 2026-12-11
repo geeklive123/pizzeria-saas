@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'legal_name', 'tax_id', 'phone', 'email', 'is_active', 'table_charge_mode'])]
+#[Fillable(['name', 'legal_name', 'tax_id', 'phone', 'email', 'is_active', 'table_charge_mode', 'storefront_settings'])]
 class Company extends Model
 {
     /** @use HasFactory<CompanyFactory> */
@@ -25,7 +25,11 @@ class Company extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'table_charge_mode' => TableChargeMode::class];
+        return [
+            'is_active' => 'boolean',
+            'table_charge_mode' => TableChargeMode::class,
+            'storefront_settings' => 'array',
+        ];
     }
 
     public function branches(): HasMany

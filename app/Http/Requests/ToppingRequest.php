@@ -30,6 +30,7 @@ class ToppingRequest extends FormRequest
             'default_quantity' => filled($this->input('default_quantity')) ? $this->input('default_quantity') : null,
             'size_rules' => $rules,
         ]);
+        if ($this->has('is_pizza_extra')) $this->merge(['is_pizza_extra' => $this->boolean('is_pizza_extra')]);
     }
 
     public function rules(): array
@@ -48,6 +49,7 @@ class ToppingRequest extends FormRequest
             ],
             'default_quantity' => ['nullable', 'decimal:0,3', 'gt:0'],
             'is_active' => ['required', 'boolean'],
+            'is_pizza_extra' => ['sometimes', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0'],
             'size_rules' => ['array'],
             'size_rules.*.size_key' => ['required', 'string', Rule::in($sizeKeys), 'distinct'],

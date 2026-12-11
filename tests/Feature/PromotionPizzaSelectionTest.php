@@ -113,6 +113,38 @@ class PromotionPizzaSelectionTest extends TestCase
         $this->assertSame('129.00', $financial['other']);
     }
 
+    public function test_two_medium_promotion_pizzas_charge_each_selected_topping_at_medium_rate(): void
+    {
+        foreach ([1 => '109.00', 2 => '121.00'] as $count => $total) {
+            $f = $this->fixture();
+            $f['a']->update(['name' => 'Mediana', 'size_key' => 'mediana']);
+            $f['b']->update(['name' => 'Mediana', 'size_key' => 'mediana']);
+            $f['promotion']->selectionGroups()->update(['size_key' => 'mediana', 'allow_fusions' => false, 'allow_removals' => true]);
+            $f['promotion']->productVariant->update(['price' => '99.00']);
+            $f['promotion']->refresh();
+            $topping = app(\App\Actions\SaveToppingAction::class)->execute($f['company'], [
+                'name' => 'Extra de pizza', 'price_delta' => '2.00',
+                'inventory_item_ulid' => $f['cheese_item']->ulid, 'default_quantity' => '10.000',
+                'sort_order' => 0, 'is_active' => true,
+                'size_rules' => [['size_key' => 'mediana', 'price_delta' => '10.00', 'quantity' => '20.000'],
+                    ['size_key' => 'familiar', 'price_delta' => '9.00', 'quantity' => '30.000']],
+            ]);
+            $mozzarella = app(\App\Actions\SaveToppingAction::class)->execute($f['company'], [
+                'name' => 'Mozzarella sin inventario', 'price_delta' => '0.00', 'inventory_item_ulid' => null,
+                'sort_order' => 0, 'is_active' => true,
+                'size_rules' => [['size_key' => 'mediana', 'price_delta' => '12.00']],
+            ]);
+            $first = $this->pizza($f, $f['a']);
+            $second = $this->pizza($f, $f['b']);
+            $first['toppings'] = [$topping->ulid];
+            if ($count === 2) $second['toppings'] = [$mozzarella->ulid];
+            $item = $this->add($f, [$first, $second]);
+
+            $this->assertSame($total, $item->unit_price);
+            $this->assertReservation($item, $f['cheese_item'], '20.000');
+        }
+    }
+
     public function test_manual_discount_applies_only_to_normal_pizza_and_never_to_promotion_base_or_extras(): void
     {
         $f = $this->fixture(groupQuantity: 1);

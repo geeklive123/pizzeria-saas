@@ -11,6 +11,7 @@
             data-final-confirmation
             data-confirmation-state="verifying"
             data-status-url="{{ route('storefront.preparation.qr.status') }}"
+            data-whatsapp-url="{{ route('storefront.confirmation.whatsapp') }}"
         >
             {{-- Estado inicial mientras el servidor verifica la confirmación real del pago --}}
             <div class="payment-modal qr-modal-card qr-final-verifying-view" data-final-verifying-view>
@@ -100,14 +101,21 @@
                 <p class="sr-only" data-final-mode></p>
                 <p class="sr-only" data-final-next></p>
 
-                <div class="qr-whatsapp-notice">
-                    <span class="qr-whatsapp-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.2a8.5 8.5 0 1 1 15.6-4.5Z"/>
-                            <path d="M9.5 9.2c.2-.5.4-.5.7-.5h.5c.2 0 .4.1.5.4l.7 1.6c.1.2.1.4 0 .6l-.4.5c-.2.2-.2.3 0 .6.4.7 1.1 1.4 2 1.8.3.1.4.1.6-.1l.6-.7c.2-.2.4-.2.6-.1l1.5.7c.3.1.4.3.4.5 0 .6-.4 1.3-1 1.6-.6.3-1.4.4-2.6-.1-1.9-.7-3.4-2.3-4.1-4-.5-1.1-.4-2.1 0-2.8Z"/>
+                <div class="qr-whatsapp-notice qr-whatsapp-notice--cta">
+                    <div class="qr-whatsapp-notice-head">
+                        <span class="qr-whatsapp-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                                <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm5.82 14.01c-.24.68-1.41 1.3-1.97 1.38-.51.08-1.15.11-1.86-.12-.43-.14-.98-.32-1.69-.63-2.98-1.29-4.93-4.29-5.08-4.49-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.6-.37.8-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.03.9 2.18.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.45.51-.15.15-.3.31-.13.6.17.3.77 1.27 1.65 2.06 1.13 1.01 2.09 1.32 2.39 1.47.3.15.47.12.65-.08.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.74.82 2.04.97.3.15.5.22.57.35.07.12.07.72-.17 1.4Z"/>
+                            </svg>
+                        </span>
+                        <p>¿Necesitas coordinar algún detalle de tu pedido? Comunícate directamente con nosotros por WhatsApp.</p>
+                    </div>
+                    <a class="qr-whatsapp-contact-btn" data-confirmed-whatsapp-btn target="_blank" rel="noopener noreferrer" hidden>
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                            <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2Zm5.82 14.01c-.24.68-1.41 1.3-1.97 1.38-.51.08-1.15.11-1.86-.12-.43-.14-.98-.32-1.69-.63-2.98-1.29-4.93-4.29-5.08-4.49-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.6-.37.8-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.83 2.03.9 2.18.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.45.51-.15.15-.3.31-.13.6.17.3.77 1.27 1.65 2.06 1.13 1.01 2.09 1.32 2.39 1.47.3.15.47.12.65-.08.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.74.82 2.04.97.3.15.5.22.57.35.07.12.07.72-.17 1.4Z"/>
                         </svg>
-                    </span>
-                    <p>Si necesitamos coordinar algún detalle de tu pedido, nos pondremos en contacto contigo mediante el número de WhatsApp que registraste.</p>
+                        <span>Contactar a la pizzería</span>
+                    </a>
                 </div>
 
                 <a class="qr-confirmed-cta" href="{{ route('storefront.home') }}">

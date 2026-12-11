@@ -155,6 +155,7 @@ class CreateOnlineOrderRequestAction
                 $variants = $this->catalog->validatedVariants($company, $branch, $aggregated);
                 $subtotal = BigDecimal::zero();
                 $lines = [];
+                $stockLines = [];
                 foreach ($items as $item) {
                     $variant = $variants->get($item['variant_ulid']);
                     $configuration = isset($item['configuration']) ? app(OnlinePizzaConfiguration::class)->calculate($company, $variant, $item['configuration']) : null;
@@ -168,6 +169,7 @@ class CreateOnlineOrderRequestAction
                     if ($configuration && $variant->promotion && (int) $item['quantity'] !== 1) {
                         throw ValidationException::withMessages(['items' => 'Cada promoción configurada debe agregarse como una línea individual.']);
                     }
+                    $stockLines[] = ['variant' => $variant, 'quantity' => (int) $item['quantity'], 'configuration' => $configuration];
                     $unitPrice = $configuration['unit_price'] ?? $variant->price;
                     $line = BigDecimal::of($unitPrice)->multipliedBy((int) $item['quantity'])->toScale(2, RoundingMode::HalfUp);
                     $subtotal = $subtotal->plus($line);
@@ -177,6 +179,13 @@ class CreateOnlineOrderRequestAction
                         'was_promotion' => $variant->promotion !== null || $variant->product->type === ProductType::Combo,
                         'unit_price' => $unitPrice, 'subtotal' => (string) $line,
                         'configuration' => $configuration];
+                }
+                if ($hasConfiguration) {
+                    try {
+                        app(\App\Services\OnlineToppingAvailability::class)->assertOrderStock($company, $branch, $stockLines);
+                    } catch (\DomainException $exception) {
+                        throw ValidationException::withMessages(['items' => $exception->getMessage()]);
+                    }
                 }
                 $productTotal = (string) $subtotal->toScale(2, RoundingMode::HalfUp);
                 $total = (string) $subtotal->plus($delivery['delivery_amount'] ?? '0')->toScale(2, RoundingMode::HalfUp);

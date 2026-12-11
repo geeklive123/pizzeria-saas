@@ -26,12 +26,20 @@ class PizzaOptionsController extends Controller
                 'ulid' => $variant->ulid, 'product' => $product->name, 'name' => $variant->name,
                 'size' => $sizes->fromVariant($variant), 'category' => $category->ulid,
             ])))->values();
+        $availability = app(\App\Services\OnlineToppingAvailability::class);
+        $sizeKeys = $variants->pluck('size')->filter()->unique()->values();
         $options = ModifierOption::query()->forCompany($company)->where('is_active', true)
             ->whereHas('modifier', fn ($query) => $query->where('is_active', true)
                 ->whereIn('purpose', [ProductModifierPurpose::OrderModifier->value, ProductModifierPurpose::ToppingCatalog->value]))
-            ->with('modifier')->orderBy('sort_order')->orderBy('name')->get()
-            ->map(fn ($option) => ['ulid' => $option->ulid, 'name' => $option->name,
-                'purpose' => $option->modifier->purpose->value, 'type' => $option->type->value])->values();
+            ->with(['modifier', 'sizeRules', 'inventoryItem'])->orderBy('sort_order')->orderBy('name')->get()
+            ->filter(fn ($option) => $option->is_pizza_extra !== false)
+            ->map(function ($option) use ($availability, $branch, $sizeKeys) {
+                $sizes = $option->modifier->purpose === ProductModifierPurpose::ToppingCatalog
+                    ? $sizeKeys->filter(fn ($size) => $availability->available($option, $size, $branch))->values()->all() : [];
+                return ['ulid' => $option->ulid, 'name' => $option->name,
+                    'purpose' => $option->modifier->purpose->value, 'type' => $option->type->value, 'available_sizes' => $sizes,
+                    'online_prices' => collect($sizes)->mapWithKeys(fn ($size) => [$size => (string) ($option->sizeRules->firstWhere('size_key', $size)?->price_delta ?? $option->price_delta)])->all()];
+            })->filter(fn ($option) => $option['purpose'] !== ProductModifierPurpose::ToppingCatalog->value || $option['available_sizes'] !== [])->values();
         $offers = $promotions->activeFor($company, $branch)->load('selectionGroups.category')
             ->map(fn ($promotion) => ['variant' => $promotion->productVariant->ulid,
                 'groups' => $promotion->selectionGroups->map(fn ($group) => ['ulid' => $group->ulid,

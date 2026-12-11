@@ -46,6 +46,11 @@ test('configurations remain independent, editable and use server price', async (
     assert.equal(context.cart.length, 2);
     assert.equal(context.cart[1].configuration.pizzas[0].sections.length, 1);
     assert.equal(requests.filter((request) => request.url === '/preview').length, 3);
+    const previews = requests.filter((request) => request.url === '/preview').map((request) => JSON.parse(request.options.body));
+    assert.equal(previews[1].cart.length, 1);
+    assert.equal(previews[2].cart.length, 1);
+    assert.equal(previews[2].cart[0].variant_ulid, context.cart[0].variantUlid);
+    assert.equal(previews[2].quantity, 1);
     supported = false;
     await context.openConfigured(target);
     await submit({ preventDefault() {}, submitter: { disabled: false } });

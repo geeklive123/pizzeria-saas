@@ -180,7 +180,7 @@ const openPizzaConfiguration = async (target, editing = null) => {
     const fields = pizzaDialog.querySelector('[data-online-pizza-fields]');
     error.textContent = '';
     try {
-        if (!pizzaOptions) {
+        {
             const response = await fetch(pizzaDialog.dataset.optionsUrl, { credentials: 'same-origin', cache: 'no-store' });
             if (!response.ok) throw new Error('No se pudo cargar la configuración disponible.');
             pizzaOptions = await response.json();
@@ -201,15 +201,16 @@ const openPizzaConfiguration = async (target, editing = null) => {
                 const choices = !promotion && n === 0 ? allowed.filter((variant) => variant.ulid === primary.ulid) : allowed;
                 return `<label>Sabor ${n + 1}<select data-pizza-flavor>${n ? optionMarkup('', 'Sin sabor adicional', !selected[n]) : optionMarkup('', 'Elige un sabor', !selected[n])}${choices.map((variant) => optionMarkup(variant.ulid, `${variant.product} · ${variant.name}`, selected[n] === variant.ulid)).join('')}</select></label>`;
             }).join('');
-            const extras = pizzaOptions.options.filter((option) => option.type === 'remove' ? group.allow_removals : group.allow_extras)
+            const extras = pizzaOptions.options.filter((option) => option.purpose !== 'topping_catalog' || option.available_sizes?.includes(group.size))
+                .filter((option) => option.type === 'remove' ? group.allow_removals : group.allow_extras)
                 .map((option) => {
                     const count = option.purpose === 'topping_catalog' ? Number(saved?.toppings?.includes(option.ulid) || false) : (saved?.modifiers || []).filter((entry) => entry.option === option.ulid).length;
                     if (option.type === 'add' && option.purpose === 'order_modifier') {
                         return `<label>${escapeHtml(option.name)} <input type="number" min="0" max="3" step="1" value="${count}" data-pizza-option="${escapeHtml(option.ulid)}" data-purpose="${escapeHtml(option.purpose)}"></label>`;
                     }
-                    return `<label><input type="checkbox" data-pizza-option="${escapeHtml(option.ulid)}" data-purpose="${escapeHtml(option.purpose)}"${count ? ' checked' : ''}>${escapeHtml(option.name)}</label>`;
+                    return `<label><input type="checkbox" data-pizza-option="${escapeHtml(option.ulid)}" data-purpose="${escapeHtml(option.purpose)}" data-online-price="${escapeHtml(option.online_prices?.[group.size] ?? '')}"${count ? ' checked' : ''}>${escapeHtml(option.name)}</label>`;
                 }).join('');
-            return `<fieldset data-online-pizza-slot data-group="${escapeHtml(group.ulid || '')}"><legend>Pizza ${index + 1}</legend>${selects}${extras}</fieldset>`;
+            return `<fieldset data-online-pizza-slot data-size="${escapeHtml(group.size || '')}" data-group="${escapeHtml(group.ulid || '')}"><legend>Pizza ${index + 1}</legend>${selects}${extras}</fieldset>`;
         }).join('');
         pizzaDialog.querySelector('[data-online-pizza-price]').textContent = '';
         pizzaDialog.showModal();
@@ -237,7 +238,11 @@ pizzaDialog?.querySelector('[data-online-pizza-form]')?.addEventListener('submit
     try {
         const response = await fetch(pizzaDialog.dataset.previewUrl, { method: 'POST', credentials: 'same-origin',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content },
-            body: JSON.stringify({ ...(pizzaTarget.kind === 'promotion' ? { promotion_variant: pizzaTarget.variantUlid } : {}), pizzas }) });
+            body: JSON.stringify({ ...(pizzaTarget.kind === 'promotion' ? { promotion_variant: pizzaTarget.variantUlid } : {}), pizzas,
+                quantity: pizzaTarget.kind === 'promotion' ? 1 : (Number(pizzaDialog.dataset.previewQuantity) || editingPizza?.quantity || 1),
+                cart: cart.filter((item) => !editingPizza || cartLineId(item) !== cartLineId(editingPizza))
+                    .map((item) => ({ variant_ulid: item.variantUlid, quantity: item.quantity,
+                        ...(item.configuration ? { configuration: item.configuration } : {}) })) }) });
         const result = await response.json();
         if (!response.ok || !/^\d+(?:\.\d{1,2})?$/.test(String(result.unit_price))) {
             throw new Error(Object.values(result.errors || {}).flat()[0] || result.message || 'No se pudo calcular la pizza.');

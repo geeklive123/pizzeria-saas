@@ -16,7 +16,7 @@ class PromotionPizzaSelectionService
      * @param  list<array<string, mixed>>  $pizzaData
      * @return array{pizzas:list<array<string,mixed>>,requirements:list<array<string,mixed>>,extras_total:string}
      */
-    public function compose(Promotion $promotion, array $pizzaData, OrderType $fulfillment): array
+    public function compose(Promotion $promotion, array $pizzaData, OrderType $fulfillment, bool $legacy = false): array
     {
         $promotion->loadMissing(['company', 'selectionGroups.category', 'components.inventoryItem.unit']);
         $groups = $promotion->selectionGroups->keyBy('ulid');
@@ -53,7 +53,7 @@ class PromotionPizzaSelectionService
                 if (! $group->allow_fusions && count($sections) !== 1) {
                     throw new DomainException('Este grupo no permite pizzas fusionadas.');
                 }
-                $result = $this->composition->compose($promotion->company, $sections, $modifiers, $fulfillment, $toppings);
+                $result = $this->composition->compose($promotion->company, $sections, $modifiers, $fulfillment, $toppings, $legacy);
                 if (($result['snapshot']['inventory_status'] ?? null) !== 'configured') {
                     throw new DomainException('Todas las pizzas de una promoción deben tener una receta activa configurada.');
                 }

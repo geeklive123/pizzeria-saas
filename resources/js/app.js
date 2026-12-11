@@ -3,6 +3,7 @@ import './financial-recovery';
 import './dynamic-qr-notifications';
 import './bank-qr-diagnostic';
 import './online-order-detail';
+import './storefront-settings-preview';
 
 const sidebar = document.querySelector('#sidebar');
 const backdrop = document.querySelector('#sidebar-backdrop');
@@ -200,7 +201,10 @@ document.querySelectorAll('[data-pizza-composer]').forEach((composer) => {
 
     const toppingPrice = (topping) => {
         const sizePrices = JSON.parse(topping.dataset.sizePrices || '{}');
-        return priceInCents(sizePrices[size.value] ?? topping.dataset.priceDefault ?? '0');
+        const raw = sizePrices[size.value] ?? (Object.keys(sizePrices).length ? null : topping.dataset.priceDefault);
+        if (!raw || !/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
+        const cents = priceInCents(raw);
+        return cents > 0n ? cents : null;
     };
 
     const refresh = () => {
@@ -261,15 +265,17 @@ document.querySelectorAll('[data-pizza-composer]').forEach((composer) => {
             ? prices.reduce((highest, candidate) => candidate > highest ? candidate : highest, 0n)
             : null;
         let toppingCents = 0n;
+        let missingToppingPrice = false;
         toppings.forEach((topping) => {
             const cents = toppingPrice(topping);
             topping.closest('label')?.querySelector('[data-topping-price-label]')
-                ?.replaceChildren(document.createTextNode(`+ ${formatCents(cents)}`));
-            if (topping.checked) toppingCents += cents;
+                ?.replaceChildren(document.createTextNode(cents === null ? 'Precio no disponible' : `+ ${formatCents(cents)}`));
+            if (topping.checked && cents === null) missingToppingPrice = true;
+            else if (topping.checked) toppingCents += cents;
         });
         basePrice.textContent = pizzaCents === null ? '—' : formatCents(pizzaCents);
         extrasPrice.textContent = formatCents(toppingCents);
-        price.textContent = pizzaCents === null ? '—' : formatCents(pizzaCents + toppingCents);
+        price.textContent = pizzaCents === null || missingToppingPrice ? '—' : formatCents(pizzaCents + toppingCents);
         const selectedFlavor = rows[0].querySelector('[data-pizza-variant]').selectedOptions[0];
         flavorsGrid.dataset.count = String(sectionCount);
         composer.querySelector('[data-close-pizza-combination]')?.setAttribute('aria-pressed', sectionCount === 1 ? 'true' : 'false');
@@ -295,8 +301,8 @@ document.querySelectorAll('[data-pizza-composer]').forEach((composer) => {
             toppingSummary.textContent = names.length ? `Seleccionados: ${names.join(', ')}` : 'Ningún topping seleccionado.';
         }
         composer.querySelector('[data-pizza-summary-quantity]').textContent = validQuantity ? quantity.value : '—';
-        unitPrice.textContent = pizzaCents === null ? '—' : formatCents(pizzaCents + toppingCents);
-        subtotal.textContent = pizzaCents === null || !validQuantity ? '—' : formatCents(((pizzaCents + toppingCents) * thousandths + 500n) / 1000n);
+        unitPrice.textContent = pizzaCents === null || missingToppingPrice ? '—' : formatCents(pizzaCents + toppingCents);
+        subtotal.textContent = pizzaCents === null || !validQuantity || missingToppingPrice ? '—' : formatCents(((pizzaCents + toppingCents) * thousandths + 500n) / 1000n);
         if (!processing) submit.textContent = editing ? 'Guardar cambios' : (!validQuantity ? 'Agregar al pedido' : `Agregar ${quantity.value} ${thousandths === 1000n ? 'pizza' : 'pizzas'} al pedido`);
         error.hidden = !unavailableEdit;
         error.textContent = unavailableEdit ? 'La configuración contiene sabores o extras que ya no están disponibles. No se puede modificar esta línea sin revisarla.' : '';

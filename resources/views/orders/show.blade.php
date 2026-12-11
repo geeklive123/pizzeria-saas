@@ -347,6 +347,7 @@
                                 <label class="label" for="pizza-topping-search">Buscar topping</label><input class="input mb-2" id="pizza-topping-search" type="search" placeholder="Buscar topping..." data-pizza-topping-search>
                                 <div class="pos-toppings grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                                     @foreach ($toppingOptions as $option)
+                                        @continue(app(\App\Services\PizzaExtraEligibility::class)->isPackaging($option))
                                         <label class="cursor-pointer" data-topping-item data-topping-name="{{ str($option->name)->lower() }}">
                                             <input
                                                 class="peer sr-only"
@@ -355,7 +356,7 @@
                                                 value="{{ $option->ulid }}"
                                                 data-pizza-topping
                                                 data-price-default="{{ $option->price_delta }}"
-                                                data-size-prices='@json($option->sizeRules->whereNotNull('price_delta')->mapWithKeys(fn ($rule) => [$rule->size_key => $rule->price_delta]))'
+                                                data-size-prices='@json(app(\App\Services\PizzaExtraEligibility::class)->priceMap($option))'
                                             >
                                             <span class="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-3 py-2 transition hover:border-orange-300 peer-checked:border-orange-500 peer-checked:bg-orange-50 peer-checked:text-orange-900 peer-checked:ring-2 peer-checked:ring-orange-200 peer-focus-visible:ring-2 peer-focus-visible:ring-orange-500">
                                                 <strong class="text-sm">+ {{ $option->name }}</strong>
@@ -384,6 +385,7 @@
                                 <span class="label">Extras e ingredientes removidos</span>
                                 <div class="grid gap-2 sm:grid-cols-2">
                                     @foreach ($modifierOptions as $index => $option)
+                                        @continue(app(\App\Services\PizzaExtraEligibility::class)->isPackaging($option))
                                         <div class="rounded-xl border border-stone-200 p-3">
                                             <label class="flex gap-2">
                                                 <input type="checkbox" name="modifiers[{{ $index }}][option]" value="{{ $option->ulid }}">
@@ -645,6 +647,7 @@
                                             <legend class="label text-slate-700">Modificadores</legend>
                                             <div class="space-y-2">
                                                 @foreach ($modifierOptions as $modifierIndex => $option)
+                                                    @continue(app(\App\Services\PizzaExtraEligibility::class)->isPackaging($option))
                                                     @php($selected = $item->modifiers->firstWhere('modifier_option_id', $option->id))
                                                     <div class="grid grid-cols-[1fr_8rem] items-center gap-2 rounded-xl border border-stone-200 p-2.5">
                                                         <label class="flex cursor-pointer items-center gap-2 text-xs font-medium"><input class="size-4 accent-orange-600" type="checkbox" name="modifiers[{{ $modifierIndex }}][option]" value="{{ $option->ulid }}" @checked($selected)> {{ $option->name }}</label>
@@ -664,6 +667,7 @@
                                             <legend class="label text-slate-700">Toppings / extras</legend>
                                             <div class="space-y-2">
                                                 @foreach ($toppingOptions as $option)
+                                                    @continue(app(\App\Services\PizzaExtraEligibility::class)->isPackaging($option))
                                                     @php($selectedTopping = $item->modifiers->firstWhere('modifier_option_id', $option->id))
                                                     @php($itemSizeRule = $option->sizeRules->firstWhere('size_key', $item->configuration_snapshot['size_key'] ?? null))
                                                     <label class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-stone-200 px-3 py-2 text-sm transition hover:border-orange-300">

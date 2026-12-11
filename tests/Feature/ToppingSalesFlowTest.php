@@ -61,6 +61,130 @@ class ToppingSalesFlowTest extends TestCase
         $this->assertArrayNotHasKey('toppings', $item->configuration_snapshot);
     }
 
+    public function test_extra_already_in_recipe_is_charged_and_adds_inventory(): void
+    {
+        $f = $this->fixture();
+        $recipeItem = $f['a']->recipe->items->first(fn ($item) => $item->ingredient->name !== 'Masa');
+        $inventory = $recipeItem->ingredient->inventoryItem;
+        $topping = $this->topping($f, 'Porción adicional', '4.00', $inventory, '7.000', [
+            ['size_key' => 'familiar', 'price_delta' => '6.00', 'quantity' => '12.000'],
+        ]);
+
+        $item = $this->add($f, [$f['a']], [$topping]);
+        $this->assertSame('81.00', $item->unit_price);
+        $this->assertReservation($item, $inventory, '22.000');
+        $this->assertSame('6.00', $item->modifiers->sole()->price_delta_snapshot);
+    }
+
+    public function test_unpriced_extra_and_beverage_bottle_are_rejected(): void
+    {
+        $f = $this->fixture();
+        [$inventory] = $this->toppingInventory($f, 'Ingrediente adicional', '100.000');
+        $unpriced = $this->topping($f, 'Sin tarifa', '0.00', $inventory, '1.000');
+        $bottle = $this->topping($f, 'Botella Plástico 1 L', '2.00', $inventory, '1.000');
+        $bottle->update(['is_pizza_extra' => false]);
+
+        foreach ([$unpriced, $bottle] as $option) {
+            try {
+                $this->add($f, [$f['a']], [$option]);
+                $this->fail('Un extra sin tarifa o un envase no debe agregarse a una pizza.');
+            } catch (DomainException $exception) {
+                $this->assertNotEmpty($exception->getMessage());
+            }
+        }
+        $this->assertSame(0, $f['order']->items()->count());
+    }
+
+    public function test_extra_uses_price_and_inventory_for_each_pizza_size(): void
+    {
+        $f = $this->fixture();
+        [$inventory] = $this->toppingInventory($f, 'Extra por tamaño', '100.000');
+        $topping = $this->topping($f, 'Extra por tamaño', '1.00', $inventory, '1.000', [
+            ['size_key' => 'personal', 'price_delta' => '2.00', 'quantity' => '3.000'],
+            ['size_key' => 'mediana', 'price_delta' => '4.00', 'quantity' => '5.000'],
+            ['size_key' => 'familiar', 'price_delta' => '6.00', 'quantity' => '7.000'],
+        ]);
+        foreach (['personal' => ['77.00', '3.000'], 'mediana' => ['79.00', '5.000'], 'familiar' => ['81.00', '7.000']] as $size => [$price, $quantity]) {
+            $f['a']->update(['size_key' => $size, 'name' => ucfirst($size)]);
+            $item = $this->add($f, [$f['a']->fresh()], [$topping]);
+            $this->assertSame($price, $item->unit_price);
+            $this->assertReservation($item, $inventory, $quantity);
+        }
+    }
+
+    public function test_calabresa_personal_uses_the_existing_unica_rule_without_inventory(): void
+    {
+        $f = $this->fixture();
+        $f['company']->update(['name' => 'Masa & Maña']);
+        $f['a']->update(['name' => 'Personal', 'size_key' => 'personal', 'price' => '38.00']);
+        $modifier = \App\Models\ProductModifier::query()->create(['company_id' => $f['company']->id,
+            'purpose' => \App\Enums\ProductModifierPurpose::ToppingCatalog, 'name' => 'Toppings', 'is_active' => true]);
+        $topping = ModifierOption::query()->forceCreate(['id' => 10, 'company_id' => $f['company']->id,
+            'product_modifier_id' => $modifier->id, 'name' => 'Calabresa', 'type' => \App\Enums\ModifierOptionType::Add,
+            'price_delta' => '0.00', 'is_active' => true]);
+        $topping->sizeRules()->create(['company_id' => $f['company']->id, 'size_key' => 'unica', 'price_delta' => '8.00']);
+        $topping->sizeRules()->create(['company_id' => $f['company']->id, 'size_key' => 'personal', 'quantity' => '2.000']);
+        $item = $this->add($f, [$f['a']->fresh()], [$topping]);
+        $this->assertSame('46.00', $item->unit_price);
+        $this->assertSame('8.00', $item->modifiers->sole()->price_delta_snapshot);
+        $this->assertNull($item->modifiers->sole()->inventory_item_id);
+        $this->assertSame('8.00', app(\App\Services\PizzaExtraEligibility::class)->priceMap($topping->load('sizeRules'))['personal']);
+        $this->assertDatabaseHas('modifier_option_size_rules', ['modifier_option_id' => 10, 'size_key' => 'unica', 'price_delta' => '8.00']);
+    }
+
+    public function test_missing_size_price_is_not_replaced_by_a_general_price_when_size_tariffs_exist(): void
+    {
+        $f = $this->fixture();
+        $f['a']->update(['name' => 'Personal', 'size_key' => 'personal']);
+        $topping = $this->topping($f, 'Extra con tarifa por tamaño', '4.00', sizeRules: [
+            ['size_key' => 'familiar', 'price_delta' => '9.00'],
+        ]);
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('tarifa positiva');
+        $this->add($f, [$f['a']->fresh()], [$topping]);
+    }
+
+    public function test_calabresa_legacy_size_alias_does_not_apply_to_another_company(): void
+    {
+        $f = $this->fixture();
+        $f['company']->update(['name' => 'Otra empresa']);
+        $f['a']->update(['name' => 'Personal', 'size_key' => 'personal']);
+        $modifier = \App\Models\ProductModifier::query()->create(['company_id' => $f['company']->id,
+            'purpose' => \App\Enums\ProductModifierPurpose::ToppingCatalog, 'name' => 'Toppings', 'is_active' => true]);
+        $topping = ModifierOption::query()->forceCreate(['id' => 10, 'company_id' => $f['company']->id,
+            'product_modifier_id' => $modifier->id, 'name' => 'Calabresa', 'type' => \App\Enums\ModifierOptionType::Add,
+            'price_delta' => '0.00', 'is_active' => true]);
+        $topping->sizeRules()->create(['company_id' => $f['company']->id, 'size_key' => 'unica', 'price_delta' => '8.00']);
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('tarifa positiva');
+        $this->add($f, [$f['a']->fresh()], [$topping]);
+    }
+
+    public function test_removing_recipe_ingredient_and_adding_extra_is_charged_and_reserved_once(): void
+    {
+        $f = $this->fixture();
+        $recipeItem = $f['a']->recipe->items->first(fn ($item) => $item->ingredient->name !== 'Masa');
+        $inventory = $recipeItem->ingredient->inventoryItem;
+        $topping = $this->topping($f, 'Porción adicional', '4.00', $inventory, '7.000');
+        $modifier = \App\Models\ProductModifier::query()->create([
+            'company_id' => $f['company']->id, 'purpose' => \App\Enums\ProductModifierPurpose::OrderModifier,
+            'name' => 'Remover ingrediente', 'is_active' => true,
+        ]);
+        $remove = ModifierOption::query()->create([
+            'company_id' => $f['company']->id, 'product_modifier_id' => $modifier->id,
+            'name' => 'Sin ingrediente', 'type' => \App\Enums\ModifierOptionType::Remove,
+            'price_delta' => '0.00', 'inventory_item_id' => $inventory->id,
+            'ingredient_id' => $inventory->ingredient_id, 'unit_id' => $inventory->unit_id, 'is_active' => true,
+        ]);
+        $modifiers = [['option' => $remove->ulid]];
+        $item = app(AddConfiguredPizzaAction::class)->execute($f['order'], $this->sections([$f['a']]), '1', $f['owner'], OrderType::DineIn, $modifiers, toppings: [$topping]);
+        $this->assertSame('79.00', $item->unit_price);
+        $this->assertReservation($item, $inventory, '7.000');
+        $item = app(UpdateConfiguredPizzaAction::class)->execute($item, $this->sections([$f['a']]), '1', $f['owner'], OrderType::DineIn, $modifiers, toppings: [$topping]);
+        $this->assertSame('79.00', $item->unit_price);
+        $this->assertReservation($item, $inventory, '7.000');
+    }
+
     public function test_quantity_only_action_rejects_a_catalog_topping_without_changing_the_line(): void
     {
         $f = $this->fixture();
@@ -114,7 +238,8 @@ class ToppingSalesFlowTest extends TestCase
     public function test_configured_edit_supports_one_to_four_flavors_and_preserves_topping(): void
     {
         $f = $this->fixture();
-        $topping = $this->topping($f, 'Extra', '5.00');
+        [$inventory] = $this->toppingInventory($f, 'Extra', '100.000');
+        $topping = $this->topping($f, 'Extra', '5.00', $inventory, '1.000');
         $item = $this->add($f, [$f['a']], [$topping]);
         $session = $this->actingAs($f['owner'])->withSession(['active_company_id' => $f['company']->id, 'active_branch_id' => $f['branch']->id]);
         $keys = [];
@@ -130,7 +255,7 @@ class ToppingSalesFlowTest extends TestCase
         }
     }
 
-    public function test_one_and_multiple_toppings_use_server_prices_and_price_only_topping_creates_no_inventory(): void
+    public function test_toppings_use_server_prices_and_allow_price_only_options(): void
     {
         $f = $this->fixture();
         $priceOnly = $this->topping($f, 'Aceitunas', '3.25');
@@ -182,7 +307,8 @@ class ToppingSalesFlowTest extends TestCase
     public function test_client_price_manipulation_is_ignored_and_server_recalculates(): void
     {
         $f = $this->fixture();
-        $topping = $this->topping($f, 'Extra queso', '6.00');
+        [$inventory] = $this->toppingInventory($f, 'Extra queso', '100.000');
+        $topping = $this->topping($f, 'Extra queso', '6.00', $inventory, '1.000');
 
         $session = $this->actingAs($f['owner'])->withSession([
             'active_company_id' => $f['company']->id,

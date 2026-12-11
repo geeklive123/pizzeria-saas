@@ -117,9 +117,24 @@ class OnlineOrderReservationVerifier
         try {
             $service = app(OnlinePizzaConfiguration::class);
             $variant = ProductVariant::query()->where('company_id', $request->company_id)->findOrFail($line->product_variant_id);
-            $current = $service->calculate($request->company, $variant, $line->configuration['selection'] ?? []);
-            if (! $service->matches($line->configuration, $current)) {
-                $this->invalid();
+            $eligibility = app(PizzaExtraEligibility::class);
+            $legacy = false;
+            try {
+                $current = $service->calculate($request->company, $variant, $line->configuration['selection'] ?? []);
+            } catch (\DomainException) {
+                $current = null;
+            }
+            if ($current === null || ! $service->matches($line->configuration, $current)) {
+                $issued = DB::table('online_qr_operations as operation')
+                    ->join('dynamic_qr_intents as intent', 'intent.id', '=', 'operation.dynamic_qr_intent_id')
+                    ->where('operation.online_order_request_id', $request->id)
+                    ->where('operation.company_id', $request->company_id)->where('operation.branch_id', $request->branch_id)
+                    ->whereColumn('intent.company_id', 'operation.company_id')->whereColumn('intent.branch_id', 'operation.branch_id')
+                    ->whereIn('intent.generation_phase', ['send_armed', 'generated', 'generation_unknown'])->exists();
+                if (! $issued) $this->invalid();
+                $legacy = true;
+                $current = $eligibility->withLegacy(fn () => $service->calculate($request->company, $variant, $line->configuration['selection'] ?? []));
+                if (! $service->matches($line->configuration, $current)) $this->invalid();
             }
             $snapshot = $item->configuration_snapshot ?? [];
             if ($current['commercial']['type'] === 'pizza') {
@@ -129,7 +144,7 @@ class OnlineOrderReservationVerifier
                     $this->invalid();
                 }
                 $selected = $current['selection']['pizzas'][0];
-                $result = app(PizzaCompositionService::class)->compose($request->company, $selected['sections'], $selected['modifiers'] ?? [], OrderType::Takeaway, $selected['toppings'] ?? []);
+                $result = app(PizzaCompositionService::class)->compose($request->company, $selected['sections'], $selected['modifiers'] ?? [], OrderType::Takeaway, $selected['toppings'] ?? [], $legacy);
                 if ((int) $item->product_variant_id !== (int) $result['primary_variant']->id
                     || $item->sections->count() !== count($result['sections']) || $item->modifiers->count() !== count($result['modifiers'])) {
                     $this->invalid();

@@ -53,6 +53,7 @@ class SaveToppingAction
                 'quantity' => $inventoryItem ? ($data['default_quantity'] ?? null) : null,
                 'unit_id' => $inventoryItem?->unit_id,
                 'is_active' => $data['is_active'],
+                'is_pizza_extra' => $data['is_pizza_extra'] ?? $topping->is_pizza_extra ?? true,
                 'sort_order' => $data['sort_order'],
             ])->save();
 

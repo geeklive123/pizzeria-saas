@@ -36,6 +36,7 @@ use App\Http\Controllers\RestaurantTableController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\Storefront\CheckoutController as StorefrontCheckoutController;
+use App\Http\Controllers\Storefront\ConfirmedOrderWhatsappController;
 use App\Http\Controllers\Storefront\DeliveryController;
 use App\Http\Controllers\Storefront\HomeController as StorefrontHomeController;
 use App\Http\Controllers\Storefront\CommercialMediaController as StorefrontCommercialMediaController;
@@ -64,6 +65,7 @@ Route::prefix('tienda')->name('storefront.')->middleware('storefront.context')->
     Route::get('/ubicacion', StorefrontLocationController::class)->name('location');
     Route::get('/checkout', [StorefrontCheckoutController::class, 'show'])->middleware('throttle:30,1,checkout-page:')->name('checkout');
     Route::get('/checkout/confirmacion', [StorefrontCheckoutController::class, 'confirmation'])->name('checkout.confirmation');
+    Route::post('/checkout/confirmacion/whatsapp', ConfirmedOrderWhatsappController::class)->middleware('throttle:30,1,checkout-confirmed-whatsapp:')->name('confirmation.whatsapp');
     Route::post('/checkout/identidad/revocar', [PaymentPreparationController::class, 'revokeIdentity'])->middleware('throttle:10,1,checkout-identity-revoke:')->name('checkout.identity.revoke');
     Route::post('/checkout/identidad/recuperar', [PaymentPreparationController::class, 'recoverIdentity'])->middleware('throttle:10,1,checkout-identity-recover:')->name('checkout.identity.recover');
     Route::post('/checkout/delivery/buscar', [DeliveryController::class, 'search'])->middleware('throttle:20,1,delivery-search:')->name('delivery.search');
@@ -262,6 +264,7 @@ Route::middleware('auth')->group(function (): void {
             Route::put('/users/{membership}', [MembershipController::class, 'update'])->name('memberships.update');
             Route::get('/settings', [SettingsController::class, 'edit'])->name('settings.edit');
             Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+            Route::put('/settings/storefront', [SettingsController::class, 'updateStorefront'])->name('settings.storefront.update');
             Route::put('/settings/charge-mode', [SettingsController::class, 'updateChargeMode'])->name('settings.charge-mode');
             Route::post('/settings/printers/{purpose}/test', [SettingsController::class, 'printTest'])->name('settings.printers.test');
         });

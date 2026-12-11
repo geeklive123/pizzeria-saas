@@ -29,8 +29,9 @@ class PizzaCompositionService
      * @param  list<mixed>  $toppingData
      * @return array{unit_price:string, primary_variant:ProductVariant, sections:list<array<string,mixed>>, modifiers:list<array<string,mixed>>, requirements:list<array{inventory_item:InventoryItem,quantity:string}>, snapshot:array<string,mixed>}
      */
-    public function compose(Company $company, array $sectionData, array $modifierData, OrderType $fulfillment, array $toppingData = []): array
+    public function compose(Company $company, array $sectionData, array $modifierData, OrderType $fulfillment, array $toppingData = [], bool $legacy = false): array
     {
+        $legacy = $legacy || app(PizzaExtraEligibility::class)->verifyingLegacy();
         if ($sectionData === [] || count($sectionData) > 4) {
             throw new DomainException('Una pizza debe tener entre 1 y 4 sabores.');
         }
@@ -139,6 +140,7 @@ class PizzaCompositionService
             $inventoryItems[$inventoryItem->id] = $inventoryItem;
 
             if ($option->type === ModifierOptionType::Add) {
+                if (! $legacy) app(PizzaExtraEligibility::class)->assertChargeable($option, $option->price_delta);
                 $quantity = BigRational::of($option->quantity)->multipliedBy($scale);
                 $totals[$inventoryItem->id] = ($totals[$inventoryItem->id] ?? BigRational::zero())->plus($quantity);
                 $price = $price->plus($this->decimal($scale->multipliedBy($option->price_delta), 2));
@@ -183,26 +185,31 @@ class PizzaCompositionService
             }
             $selectedToppings[$option->getKey()] = true;
 
-            $sizeRule = $option->sizeRules->firstWhere('size_key', $sizeKey);
+            $sizeRule = $legacy ? $option->sizeRules->firstWhere('size_key', $sizeKey)
+                : app(PizzaExtraEligibility::class)->sizeRule($option, $sizeKey);
             $usesSizePrice = $sizeRule?->price_delta !== null;
-            $appliedPrice = BigDecimal::of($usesSizePrice ? $sizeRule->price_delta : ($option->price_delta ?? '0'));
+            $configuredPrice = $usesSizePrice ? $sizeRule->price_delta
+                : (($legacy || $option->sizeRules->whereNotNull('price_delta')->isEmpty()) ? $option->price_delta : null);
+            if (! $legacy) app(PizzaExtraEligibility::class)->assertChargeable($option, $configuredPrice);
+            $appliedPrice = BigDecimal::of($configuredPrice ?? '0');
             $price = $price->plus($appliedPrice);
 
             $inventoryItem = $option->inventoryItem;
             $quantity = null;
             if ($inventoryItem) {
-                if (! $inventoryItem->is_active) {
-                    throw new DomainException('El topping '.$option->name.' no tiene un artículo de inventario activo.');
-                }
-
-                $configuredQuantity = $sizeRule?->quantity ?? $option->quantity;
-                if ($configuredQuantity === null) {
+                $quantityRule = $option->sizeRules->firstWhere('size_key', $sizeKey) ?? $sizeRule;
+                $configuredQuantity = $quantityRule?->quantity ?? $option->quantity;
+                if ($legacy && $configuredQuantity === null) {
                     throw new DomainException('El topping '.$option->name.' no tiene una cantidad configurada para este tamaño.');
                 }
-
-                $quantity = BigRational::of($configuredQuantity);
-                $inventoryItems[$inventoryItem->id] = $inventoryItem;
-                $totals[$inventoryItem->id] = ($totals[$inventoryItem->id] ?? BigRational::zero())->plus($quantity);
+                if ($configuredQuantity !== null) {
+                    if (! $inventoryItem->is_active || ! BigDecimal::of($configuredQuantity)->isPositive()) {
+                        throw new DomainException('El topping '.$option->name.' no tiene inventario y cantidad válidos.');
+                    }
+                    $quantity = BigRational::of($configuredQuantity);
+                    $inventoryItems[$inventoryItem->id] = $inventoryItem;
+                    $totals[$inventoryItem->id] = ($totals[$inventoryItem->id] ?? BigRational::zero())->plus($quantity);
+                }
             }
 
             $modifierSnapshots[] = [
