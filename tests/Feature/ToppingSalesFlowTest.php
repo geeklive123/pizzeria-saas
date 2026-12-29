@@ -546,6 +546,71 @@ class ToppingSalesFlowTest extends TestCase
         $this->add($f, [$f['a']], [$foreign]);
     }
 
+    public function test_pos_catalog_handles_null_zero_and_positive_topping_quantities_and_opens_pos_and_internal_consumptions(): void
+    {
+        $f = $this->fixture();
+        [$inventoryItem] = $this->toppingInventory($f, 'Queso catálogo', '110.000');
+
+        $modifier = \App\Models\ProductModifier::query()->create([
+            'company_id' => $f['company']->id,
+            'purpose' => \App\Enums\ProductModifierPurpose::ToppingCatalog,
+            'name' => 'Toppings cantidades',
+            'is_active' => true,
+        ]);
+
+        $nullQty = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $modifier->id,
+            'name' => 'Topping cantidad null',
+            'type' => \App\Enums\ModifierOptionType::Add,
+            'price_delta' => '5.00',
+            'inventory_item_id' => $inventoryItem->id,
+            'unit_id' => $inventoryItem->unit_id,
+            'quantity' => null,
+            'is_active' => true,
+        ]);
+        $zeroQty = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $modifier->id,
+            'name' => 'Topping cantidad cero',
+            'type' => \App\Enums\ModifierOptionType::Add,
+            'price_delta' => '5.00',
+            'inventory_item_id' => $inventoryItem->id,
+            'unit_id' => $inventoryItem->unit_id,
+            'quantity' => '0.000',
+            'is_active' => true,
+        ]);
+        $positiveQty = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $modifier->id,
+            'name' => 'Topping cantidad positiva',
+            'type' => \App\Enums\ModifierOptionType::Add,
+            'price_delta' => '5.00',
+            'inventory_item_id' => $inventoryItem->id,
+            'unit_id' => $inventoryItem->unit_id,
+            'quantity' => '25.000',
+            'is_active' => true,
+        ]);
+
+        $catalog = app(OrderPosCatalogService::class)->forOrderScreen($f['company'], $f['branch']);
+        $byId = $catalog['toppingOptions']->keyBy('id');
+
+        $this->assertSame('0.000', $byId[$nullQty->id]->getAttribute('standalone_availability'));
+        $this->assertSame('0.000', $byId[$zeroQty->id]->getAttribute('standalone_availability'));
+        $this->assertSame('4.000', $byId[$positiveQty->id]->getAttribute('standalone_availability'));
+
+        $session = [
+            'active_company_id' => $f['company']->id,
+            'active_branch_id' => $f['branch']->id,
+        ];
+        $this->actingAs($f['owner'])->withSession($session)
+            ->get(route('orders.show', $f['order']->ulid))
+            ->assertOk();
+        $this->actingAs($f['owner'])->withSession($session)
+            ->get(route('internal-consumptions.create'))
+            ->assertOk();
+    }
+
     private function kitchenTableOrder(Company $company, Branch $branch, User $owner, TableChargeMode $chargeMode = TableChargeMode::AtEnd)
     {
         $table = RestaurantTable::factory()->for($branch)->create(['company_id' => $company->id]);

@@ -59,11 +59,16 @@ class PizzaExtraEligibility
         return $prices;
     }
 
-    public function assertChargeable(ModifierOption $option, mixed $price): void
+    public function assertEligibleExtra(ModifierOption $option): void
     {
         if ($this->isPackaging($option)) {
             throw new DomainException('Este artículo no está disponible como extra de pizza.');
         }
+    }
+
+    public function assertChargeable(ModifierOption $option, mixed $price): void
+    {
+        $this->assertEligibleExtra($option);
         if ($price === null || ! BigDecimal::of($price)->isPositive()) {
             throw new DomainException('El extra '.$option->name.' no tiene una tarifa positiva configurada para este tamaño.');
         }

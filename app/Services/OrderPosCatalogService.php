@@ -73,7 +73,7 @@ class OrderPosCatalogService
                 $option->inventoryItem->inventoryBatches,
                 $this->inventoryAvailability->reservedQuantity($option->inventoryItem->inventoryReservations),
             )->availableQuantity;
-            $sellable = $option->quantity
+            $sellable = $option->quantity !== null && BigDecimal::of($option->quantity)->isGreaterThan(0)
                 ? BigDecimal::of($available)->dividedBy($option->quantity, 0, RoundingMode::Down)->toScale(3)
                 : BigDecimal::zero()->toScale(3);
             $option->setAttribute('standalone_availability', (string) $sellable);

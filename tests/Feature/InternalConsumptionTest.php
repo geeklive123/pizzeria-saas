@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\AddConfiguredPizzaAction;
+use App\Actions\AddOrderItemAction;
 use App\Actions\ApplyInventoryMovementAction;
 use App\Actions\CancelInternalConsumptionAction;
 use App\Actions\CreateInternalConsumptionAction;
@@ -40,12 +41,15 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Printing\Renderers\InternalConsumptionCommandRenderer;
 use App\Services\InternalConsumptionReportService;
+use App\Services\OnlinePizzaConfiguration;
+use App\Services\PizzaCompositionService;
 use App\Services\PrintAgentQueueService;
 use App\Services\ThermalPrintingService;
 use App\Support\UiFormatter;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -691,6 +695,596 @@ class InternalConsumptionTest extends TestCase
         $this->create($f, [$this->pizza([$inactive])]);
     }
 
+    public function test_mixed_consumption_of_pizza_beer_chop_and_soda_uses_real_inventory_costs_and_supports_preview_print_and_cancel(): void
+    {
+        $f = $this->fixture();
+        $session = ['active_company_id' => $f['company']->id, 'active_branch_id' => $f['branch']->id];
+
+        $drinksCat = \App\Models\Category::factory()->for($f['company'])->create(['name' => 'Gaseosas']);
+        $alcoholCat = \App\Models\Category::factory()->for($f['company'])->create(['name' => 'Bebidas alcohólicas']);
+
+        // Direct inventory soda (sale price Bs 15.00 vs real inventory cost Bs 4.50)
+        $sodaProduct = Product::factory()->for($f['company'])->for($drinksCat)->create([
+            'name' => 'Coca-Cola Original',
+            'type' => ProductType::Beverage,
+            'is_active' => true,
+        ]);
+        $sodaVariant = ProductVariant::factory()->for($f['company'])->for($sodaProduct)->create([
+            'name' => 'Botella 500 ml',
+            'price' => '15.00',
+            'requires_preparation' => false,
+            'is_active' => true,
+        ]);
+        $sodaInv = InventoryItem::query()->create([
+            'company_id' => $f['company']->id,
+            'unit_id' => $f['units']->id,
+            'product_variant_id' => $sodaVariant->id,
+            'name' => 'Coca-Cola 500 ml',
+            'is_active' => true,
+        ]);
+        app(ApplyInventoryMovementAction::class)->execute(
+            $f['company'], $f['branch'], $sodaInv, InventoryMovementType::AdjustmentIn,
+            '24.000', '4.500000', $f['owner'], reason: 'Ingreso gaseosas'
+        );
+
+        // Direct inventory beer / chop (sale price Bs 28.00 vs real inventory cost Bs 9.25)
+        $beerProduct = Product::factory()->for($f['company'])->for($alcoholCat)->create([
+            'name' => 'Cerveza Artesanal Chop',
+            'type' => ProductType::Beverage,
+            'is_active' => true,
+        ]);
+        $beerVariant = ProductVariant::factory()->for($f['company'])->for($beerProduct)->create([
+            'name' => 'Chop 500 ml',
+            'price' => '28.00',
+            'requires_preparation' => false,
+            'is_active' => true,
+        ]);
+        $beerInv = InventoryItem::query()->create([
+            'company_id' => $f['company']->id,
+            'unit_id' => $f['units']->id,
+            'product_variant_id' => $beerVariant->id,
+            'name' => 'Barril / Chop Cerveza 500 ml',
+            'is_active' => true,
+        ]);
+        app(ApplyInventoryMovementAction::class)->execute(
+            $f['company'], $f['branch'], $beerInv, InventoryMovementType::AdjustmentIn,
+            '18.000', '9.250000', $f['owner'], reason: 'Ingreso cerveza'
+        );
+
+        // 1. Create screen exposes $internalProducts contract without pizzas
+        $createRes = $this->actingAs($f['owner'])->withSession($session)
+            ->get(route('internal-consumptions.create'))
+            ->assertOk()
+            ->assertSee('+ Agregar pizza')
+            ->assertSee('+ Agregar producto')
+            ->assertSee('Coca-Cola Original')
+            ->assertSee('Cerveza Artesanal Chop')
+            ->assertSee('Gaseosas')
+            ->assertSee('Bebidas alcohólicas');
+
+        $internalProducts = $createRes->viewData('internalProducts');
+        $this->assertCount(2, $internalProducts);
+        $this->assertFalse(collect($internalProducts)->contains('name', 'Sabor A'));
+
+        // 2. Preview mixed consumption (1 pizza + 2 chops + 1 gaseosa)
+        $mixedItems = [
+            [
+                'type' => 'pizza',
+                'quantity' => 1,
+                'fulfillment_type' => OrderType::DineIn->value,
+                'sections' => [['variant' => $f['a']->ulid]],
+                'modifiers' => [],
+                'toppings' => [],
+                'notes' => 'Bien dorada',
+            ],
+            [
+                'type' => 'product',
+                'variant' => $beerVariant->ulid,
+                'quantity' => 2,
+                'fulfillment_type' => OrderType::DineIn->value,
+                'notes' => 'Vaso frío',
+            ],
+            [
+                'type' => 'product',
+                'variant' => $sodaVariant->ulid,
+                'quantity' => 1,
+                'fulfillment_type' => OrderType::Takeaway->value,
+                'notes' => null,
+            ],
+        ];
+
+        $previewRes = $this->actingAs($f['owner'])->withSession($session)
+            ->post(route('internal-consumptions.preview'), [
+                'reason' => InternalConsumptionReason::Staff->value,
+                'notes' => 'Cena operativa de cierre',
+                'idempotency_key' => 'mixed-consumption-001',
+                'items' => $mixedItems,
+            ])
+            ->assertOk()
+            ->assertSee('Detalle del consumo')
+            ->assertSee('1 × Pizza Grande')
+            ->assertSee('2 × Cerveza Artesanal Chop · Chop 500 ml')
+            ->assertSee('1 × Coca-Cola Original · Botella 500 ml')
+            ->assertSee('2 u')
+            ->assertSee('1 u')
+            ->assertSee('Bs 18,50') // 2 * 9.25 real beer cost (NOT sale price 2 * 28.00 = 56.00)
+            ->assertSee('Bs 4,50')  // 1 * 4.50 real soda cost (NOT sale price 15.00)
+            ->assertDontSee('Bs 28,00')
+            ->assertDontSee('Bs 56,00')
+            ->assertDontSee('Bs 15,00');
+
+        $payload = $previewRes->viewData('payload');
+
+        // 3. Confirm & store mixed consumption
+        $storeRes = $this->actingAs($f['owner'])->withSession($session)
+            ->post(route('internal-consumptions.store'), ['payload' => $payload])
+            ->assertRedirect();
+
+        $consumption = InternalConsumption::query()->where('idempotency_key', 'mixed-consumption-001')->firstOrFail();
+        $storeRes->assertRedirect(route('internal-consumptions.show', $consumption->ulid));
+
+        // Expected real cost: Pizza Sabor A = (450 + 300 + 120) * 2.00 = 1740.00 + Beer 18.50 + Soda 4.50 = 1763.00
+        $this->assertSame('1763.000000', $consumption->total_cost);
+        $this->assertSame('23.000', (string) $sodaInv->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+        $this->assertSame('16.000', (string) $beerInv->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+
+        // 4. Show screen & Index history screen display mixed lines and keep historical records intact
+        $this->actingAs($f['owner'])->withSession($session)
+            ->get(route('internal-consumptions.show', $consumption->ulid))
+            ->assertOk()
+            ->assertSee('Pizzas y productos registrados')
+            ->assertSee('2 × Cerveza Artesanal Chop · Chop 500 ml')
+            ->assertSee('1 × Coca-Cola Original · Botella 500 ml')
+            ->assertSee('Bs 1.763,00');
+
+        $this->actingAs($f['owner'])->withSession($session)
+            ->get(route('internal-consumptions.index'))
+            ->assertOk()
+            ->assertSee('1 pizza · 3 productos')
+            ->assertSee('Bs 1.763,00');
+
+        // 5. Thermal command renderer prints pizza and normal products without sale prices
+        $rendered = app(InternalConsumptionCommandRenderer::class)->render($consumption, false)->plainText;
+        $this->assertStringContainsString('1 x PIZZA GRANDE', $rendered);
+        $this->assertStringContainsString('2 x CERVEZA ARTESANAL CHOP · CHOP 500 ML', $rendered);
+        $this->assertStringContainsString('1 x COCA-COLA ORIGINAL · BOTELLA 500 ML', $rendered);
+        $this->assertStringNotContainsString('Bs ', $rendered);
+
+        // 6. Cancellation reverses both pizza ingredients AND normal product stock
+        $this->actingAs($f['owner'])->withSession($session)
+            ->post(route('internal-consumptions.cancel', $consumption->ulid), [
+                'reason' => 'Consumo cancelado antes de servir',
+                'confirm_not_prepared' => '1',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('cancelled', $consumption->fresh()->status->value);
+        $this->assertSame('24.000', (string) $sodaInv->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+        $this->assertSame('18.000', (string) $beerInv->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+        $this->assertSame('5000.000', (string) $f['baseItem']->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+    }
+
+    public function test_unpriced_extras_with_valid_inventory_are_allowed_only_in_internal_consumption_and_rejected_in_commercial_flows(): void
+    {
+        $f = $this->fixture();
+        $session = ['active_company_id' => $f['company']->id, 'active_branch_id' => $f['branch']->id];
+
+        $zeroOrderExtra = $this->modifier($f, 'Extra queso sin tarifa', ModifierOptionType::Add, $f['cheeseItem'], '40.000');
+        $toppingGroup = ProductModifier::query()->create([
+            'company_id' => $f['company']->id,
+            'purpose' => ProductModifierPurpose::ToppingCatalog,
+            'name' => 'Toppings internos',
+            'is_active' => true,
+        ]);
+        $zeroCatalogTopping = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $toppingGroup->id,
+            'name' => 'Mozzarella sin tarifa',
+            'type' => ModifierOptionType::Add,
+            'price_delta' => '0.00',
+            'inventory_item_id' => $f['cheeseItem']->id,
+            'unit_id' => $f['cheeseItem']->unit_id,
+            'is_active' => true,
+        ]);
+        ModifierOptionSizeRule::query()->create([
+            'company_id' => $f['company']->id,
+            'modifier_option_id' => $zeroCatalogTopping->id,
+            'size_key' => 'familiar',
+            'quantity' => '65.000',
+            'price_delta' => null,
+        ]);
+
+        // 1. Internal consumption succeeds, deducts real stock (300 + 40 + 65 = 405g cheese), and calculates real cost
+        $consumption = $this->create($f, [
+            $this->pizza([$f['a']], '1', OrderType::DineIn, [['option' => $zeroOrderExtra->ulid]], [$zeroCatalogTopping->ulid]),
+        ]);
+
+        $this->assertSame('known', $consumption->cost_status);
+        $this->assertSame('1950.000000', $consumption->total_cost);
+        $this->assertSame('4595.000', (string) $f['cheeseItem']->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+
+        // 2. Commercial PizzaCompositionService default context MUST reject both zero-price options
+        try {
+            app(PizzaCompositionService::class)->compose(
+                $f['company'],
+                [['variant' => $f['a']->ulid]],
+                [['option' => $zeroOrderExtra->ulid]],
+                OrderType::DineIn,
+            );
+            $this->fail('El contexto comercial predeterminado debió rechazar un modificador sin tarifa positiva.');
+        } catch (DomainException $e) {
+            $this->assertStringContainsString('tarifa positiva', $e->getMessage());
+        }
+
+        try {
+            app(PizzaCompositionService::class)->compose(
+                $f['company'],
+                [['variant' => $f['a']->ulid]],
+                [],
+                OrderType::DineIn,
+                [$zeroCatalogTopping->ulid],
+            );
+            $this->fail('El contexto comercial predeterminado debió rechazar un topping sin tarifa positiva.');
+        } catch (DomainException $e) {
+            $this->assertStringContainsString('tarifa positiva', $e->getMessage());
+        }
+
+        // 3. POS Action & HTTP POS endpoint with tampered browser params cannot switch to non-commercial context
+        $order = app(CreateTakeawayOrderAction::class)->execute($f['company'], $f['branch'], $f['owner']);
+        try {
+            app(AddConfiguredPizzaAction::class)->execute(
+                $order,
+                [['variant' => $f['a']->ulid]],
+                '1.000',
+                $f['owner'],
+                OrderType::DineIn,
+                [['option' => $zeroOrderExtra->ulid]],
+            );
+            $this->fail('POS no debe aceptar extras sin tarifa comercial positiva.');
+        } catch (DomainException $e) {
+            $this->assertStringContainsString('tarifa positiva', $e->getMessage());
+        }
+
+        $this->actingAs($f['owner'])->withSession($session)
+            ->post(route('orders.items.store', $order->ulid), [
+                'sections' => [['variant' => $f['a']->ulid]],
+                'modifiers' => [['option' => $zeroOrderExtra->ulid]],
+                'toppings' => [$zeroCatalogTopping->ulid],
+                'quantity' => '1.000',
+                'fulfillment_type' => OrderType::DineIn->value,
+                'context' => 'internal_consumption',
+                'legacy' => true,
+            ])
+            ->assertSessionHasErrors();
+        $this->assertSame(0, $order->items()->count());
+
+        // 4. Online storefront configuration ALSO rejects zero-price extras
+        $onlineCategory = \App\Models\Category::factory()->for($f['company'])->create(['name' => 'Pizzas con maña', 'is_active' => true]);
+        $f['a']->product->update(['category_id' => $onlineCategory->id, 'is_active' => true]);
+        try {
+            app(OnlinePizzaConfiguration::class)->calculate($f['company'], $f['a']->fresh(), [
+                'pizzas' => [[
+                    'sections' => [['variant' => $f['a']->ulid]],
+                    'modifiers' => [['option' => $zeroOrderExtra->ulid]],
+                    'toppings' => [],
+                ]],
+            ]);
+            $this->fail('La tienda online debió rechazar un extra sin tarifa comercial positiva.');
+        } catch (DomainException $e) {
+            $this->assertStringContainsString('tarifa positiva', $e->getMessage());
+        }
+    }
+
+    public function test_extras_without_valid_inventory_or_classified_as_packaging_are_rejected_in_internal_consumption(): void
+    {
+        $f = $this->fixture();
+        $session = ['active_company_id' => $f['company']->id, 'active_branch_id' => $f['branch']->id];
+
+        [, $inactiveItem] = $this->ingredient($f['company'], $f['grams'], 'Queso inactivo');
+        $inactiveItem->update(['is_active' => false]);
+
+        $toppingGroup = ProductModifier::query()->create([
+            'company_id' => $f['company']->id,
+            'purpose' => ProductModifierPurpose::ToppingCatalog,
+            'name' => 'Toppings validación',
+            'is_active' => true,
+        ]);
+
+        $toppingNoInventory = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $toppingGroup->id,
+            'name' => 'Topping solo precio',
+            'type' => ModifierOptionType::Add,
+            'price_delta' => '6.00',
+            'inventory_item_id' => null,
+            'is_active' => true,
+        ]);
+        $toppingNullQty = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $toppingGroup->id,
+            'name' => 'Topping sin cantidad',
+            'type' => ModifierOptionType::Add,
+            'price_delta' => '6.00',
+            'inventory_item_id' => $f['cheeseItem']->id,
+            'unit_id' => $f['cheeseItem']->unit_id,
+            'quantity' => null,
+            'is_active' => true,
+        ]);
+        $packagingTopping = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $toppingGroup->id,
+            'name' => 'Botella Plástico 1 L',
+            'type' => ModifierOptionType::Add,
+            'price_delta' => '2.00',
+            'inventory_item_id' => $f['boxItem']->id,
+            'unit_id' => $f['boxItem']->unit_id,
+            'quantity' => '1.000',
+            'is_active' => true,
+            'is_pizza_extra' => false,
+        ]);
+        $packagingModifier = $this->modifier($f, 'Envase no elegible', ModifierOptionType::Add, $f['boxItem'], '1.000');
+        $packagingModifier->update(['is_pizza_extra' => false]);
+
+        // UI hides packaging options from pizza extra checkboxes
+        $this->actingAs($f['owner'])->withSession($session)
+            ->get(route('internal-consumptions.create'))
+            ->assertOk()
+            ->assertDontSee('Botella Plástico 1 L')
+            ->assertDontSee('Envase no elegible');
+
+        $toppingZeroQty = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $toppingGroup->id,
+            'name' => 'Topping cantidad cero',
+            'type' => ModifierOptionType::Add,
+            'price_delta' => '0.00',
+            'inventory_item_id' => $f['cheeseItem']->id,
+            'unit_id' => $f['cheeseItem']->unit_id,
+            'quantity' => '0.000',
+            'is_active' => true,
+        ]);
+        $toppingInactiveInv = ModifierOption::query()->create([
+            'company_id' => $f['company']->id,
+            'product_modifier_id' => $toppingGroup->id,
+            'name' => 'Topping inventario inactivo',
+            'type' => ModifierOptionType::Add,
+            'price_delta' => '0.00',
+            'inventory_item_id' => $inactiveItem->id,
+            'unit_id' => $inactiveItem->unit_id,
+            'quantity' => '30.000',
+            'is_active' => true,
+        ]);
+
+        $modifierNullQty = $this->modifier($f, 'Modificador sin cantidad', ModifierOptionType::Add, $f['cheeseItem'], '10.000');
+        DB::table('modifier_options')->where('id', $modifierNullQty->id)->update(['quantity' => null]);
+        $modifierZeroQty = $this->modifier($f, 'Modificador cantidad cero', ModifierOptionType::Add, $f['cheeseItem'], '0.000');
+        $modifierInactiveInv = $this->modifier($f, 'Modificador inv inactivo', ModifierOptionType::Add, $inactiveItem, '25.000');
+
+        // Screen still opens cleanly with null and 0.000 topping quantities in DB
+        $this->actingAs($f['owner'])->withSession($session)
+            ->get(route('internal-consumptions.create'))
+            ->assertOk()
+            ->assertDontSee('Botella Plástico 1 L')
+            ->assertDontSee('Envase no elegible');
+
+        foreach ([$toppingNoInventory, $toppingNullQty, $toppingZeroQty, $toppingInactiveInv, $packagingTopping] as $invalidTopping) {
+            try {
+                $this->create($f, [$this->pizza([$f['a']], toppings: [$invalidTopping->ulid])]);
+                $this->fail("El topping inválido '{$invalidTopping->name}' debió ser rechazado.");
+            } catch (DomainException $e) {
+                $this->assertNotEmpty($e->getMessage());
+            }
+        }
+
+        foreach ([$modifierNullQty, $modifierZeroQty, $modifierInactiveInv, $packagingModifier] as $invalidModifier) {
+            try {
+                $this->create($f, [$this->pizza([$f['a']], modifiers: [['option' => $invalidModifier->ulid]])]);
+                $this->fail("El modificador inválido '{$invalidModifier->name}' debió ser rechazado.");
+            } catch (DomainException $e) {
+                $this->assertNotEmpty($e->getMessage());
+            }
+        }
+
+        $this->assertDatabaseCount('internal_consumptions', 0);
+        $this->assertDatabaseMissing('inventory_movements', ['type' => InventoryMovementType::InternalConsumption->value]);
+    }
+
+    public function test_pizza_quantity_counts_only_pizza_lines_supports_historical_snapshots_and_avoids_n_plus_one_queries(): void
+    {
+        $f = $this->fixture();
+        [, $sodaVariant] = $this->normalBeverage($f, 'Gaseosa Test', '500 ml', '12.00', '30.000', '4.000000');
+        [, $beerVariant] = $this->normalBeverage($f, 'Cerveza Test', 'Chop', '25.00', '30.000', '8.000000');
+
+        // 1. Mixed consumption: 2 pizzas + 3 beers + 1 soda -> pizzaQuantity = 2.000
+        $mixed = $this->create($f, [
+            ['type' => 'pizza', 'quantity' => '2', 'fulfillment_type' => OrderType::DineIn->value, 'sections' => [['variant' => $f['a']->ulid]], 'modifiers' => [], 'toppings' => []],
+            ['type' => 'product', 'variant' => $beerVariant->ulid, 'quantity' => '3', 'fulfillment_type' => OrderType::DineIn->value],
+            ['type' => 'product', 'variant' => $sodaVariant->ulid, 'quantity' => '1', 'fulfillment_type' => OrderType::Takeaway->value],
+        ]);
+
+        // 2. Product-only consumption: 4 sodas -> pizzaQuantity = 0.000
+        $productOnly = $this->create($f, [
+            ['type' => 'product', 'variant' => $sodaVariant->ulid, 'quantity' => '4', 'fulfillment_type' => OrderType::DineIn->value],
+        ]);
+
+        // 3. Historical snapshot without 'type' key: 3 pizzas -> pizzaQuantity = 3.000
+        $historical = $this->create($f, [
+            $this->pizza([$f['b']], '3'),
+        ]);
+        $historicalItem = $historical->items()->firstOrFail();
+        $legacySnapshot = $historicalItem->configuration_snapshot;
+        unset($legacySnapshot['type']);
+        $this->assertArrayNotHasKey('type', $legacySnapshot);
+        $historicalItem->forceFill(['configuration_snapshot' => $legacySnapshot])->save();
+
+        // Lazy (unloaded relation) checks
+        $this->assertSame('2.000', $mixed->fresh()->pizzaQuantity());
+        $this->assertSame('0.000', $productOnly->fresh()->pizzaQuantity());
+        $this->assertSame('3.000', $historical->fresh()->pizzaQuantity());
+
+        // Eager-loaded checks: ZERO extra SQL queries (no N+1)
+        $loaded = InternalConsumption::query()
+            ->whereIn('id', [$mixed->id, $productOnly->id, $historical->id])
+            ->with('items')
+            ->orderBy('id')
+            ->get();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $quantities = $loaded->mapWithKeys(fn (InternalConsumption $c) => [$c->id => $c->pizzaQuantity()])->all();
+        $executedQueries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertCount(0, $executedQueries);
+        $this->assertSame('2.000', $quantities[$mixed->id]);
+        $this->assertSame('0.000', $quantities[$productOnly->id]);
+        $this->assertSame('3.000', $quantities[$historical->id]);
+    }
+
+    public function test_normal_products_enforce_stock_commercial_reservations_company_isolation_active_status_idempotency_and_unknown_costs(): void
+    {
+        $f = $this->fixture();
+        $other = $this->fixture();
+        $session = ['active_company_id' => $f['company']->id, 'active_branch_id' => $f['branch']->id];
+
+        [$sodaProduct, $sodaVariant, $sodaInv] = $this->normalBeverage($f, 'Sprite', '500 ml', '12.00', '4.000', '3.500000');
+        [, $otherCompanyVariant] = $this->normalBeverage($other, 'Bebida Ajena', '1 L', '18.00', '10.000', '6.000000');
+
+        // 1. Insufficient stock on normal product rolls back entire mixed consumption
+        try {
+            $this->create($f, [
+                $this->pizza([$f['a']], '1'),
+                ['type' => 'product', 'variant' => $sodaVariant->ulid, 'quantity' => '5', 'fulfillment_type' => OrderType::DineIn->value],
+            ]);
+            $this->fail('Debió fallar por stock insuficiente del producto normal.');
+        } catch (InsufficientStockException) {
+            $this->assertDatabaseCount('internal_consumptions', 0);
+            $this->assertSame('4.000', (string) $sodaInv->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+            $this->assertSame('5000.000', (string) $f['baseItem']->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+        }
+
+        // 2. Commercial reservation reduces available stock for normal products
+        $order = app(CreateTakeawayOrderAction::class)->execute($f['company'], $f['branch'], $f['owner']);
+        app(AddOrderItemAction::class)->execute($order, $sodaVariant, '3', $f['owner'], OrderType::Takeaway);
+        try {
+            $this->create($f, [
+                ['type' => 'product', 'variant' => $sodaVariant->ulid, 'quantity' => '2', 'fulfillment_type' => OrderType::DineIn->value],
+            ]);
+            $this->fail('No debe consumir unidades reservadas por un pedido comercial.');
+        } catch (InsufficientStockException) {
+            $this->assertDatabaseCount('internal_consumptions', 0);
+            $this->assertSame('4.000', (string) $sodaInv->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+        }
+
+        // 3. Cross-company isolation (HTTP FormRequest + Service)
+        $this->actingAs($f['owner'])->withSession($session)
+            ->post(route('internal-consumptions.preview'), [
+                'reason' => InternalConsumptionReason::Staff->value,
+                'idempotency_key' => (string) Str::ulid(),
+                'items' => [[
+                    'type' => 'product',
+                    'variant' => $otherCompanyVariant->ulid,
+                    'quantity' => 1,
+                    'fulfillment_type' => OrderType::DineIn->value,
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.variant');
+
+        try {
+            $this->create($f, [[
+                'type' => 'product',
+                'variant' => $otherCompanyVariant->ulid,
+                'quantity' => '1',
+                'fulfillment_type' => OrderType::DineIn->value,
+            ]]);
+            $this->fail('No debe permitir variantes de otra empresa.');
+        } catch (DomainException) {
+            $this->assertDatabaseCount('internal_consumptions', 0);
+        }
+
+        // 4. Inactive variant, inactive product, pizza passed as product, and product without inventory
+        $sodaVariant->update(['is_active' => false]);
+        try {
+            $this->create($f, [['type' => 'product', 'variant' => $sodaVariant->ulid, 'quantity' => '1', 'fulfillment_type' => OrderType::DineIn->value]]);
+            $this->fail('Variante inactiva debió rechazarse.');
+        } catch (DomainException) {
+        }
+        $sodaVariant->update(['is_active' => true]);
+
+        $sodaProduct->update(['is_active' => false]);
+        try {
+            $this->create($f, [['type' => 'product', 'variant' => $sodaVariant->ulid, 'quantity' => '1', 'fulfillment_type' => OrderType::DineIn->value]]);
+            $this->fail('Producto inactivo debió rechazarse.');
+        } catch (DomainException) {
+        }
+        $sodaProduct->update(['is_active' => true]);
+
+        try {
+            $this->create($f, [['type' => 'product', 'variant' => $f['a']->ulid, 'quantity' => '1', 'fulfillment_type' => OrderType::DineIn->value]]);
+            $this->fail('Una pizza enviada como type=product debió rechazarse.');
+        } catch (DomainException) {
+        }
+
+        $untrackedProduct = Product::factory()->for($f['company'])->create(['name' => 'Merch sin stock', 'type' => ProductType::Beverage, 'is_active' => true]);
+        $untrackedVariant = ProductVariant::factory()->for($f['company'])->for($untrackedProduct)->create(['name' => 'Única', 'is_active' => true]);
+        try {
+            $this->create($f, [['type' => 'product', 'variant' => $untrackedVariant->ulid, 'quantity' => '1', 'fulfillment_type' => OrderType::DineIn->value]]);
+            $this->fail('Producto sin inventario configurado debió rechazarse.');
+        } catch (DomainException $e) {
+            $this->assertStringContainsString('receta activa', $e->getMessage());
+        }
+
+        // 5. Idempotency on normal product (1 remaining unreserved soda consumed once, never twice)
+        $idemKey = 'idem-normal-product-001';
+        $first = $this->create($f, [[
+            'type' => 'product',
+            'variant' => $sodaVariant->ulid,
+            'quantity' => '1',
+            'fulfillment_type' => OrderType::DineIn->value,
+        ]], $idemKey);
+        $second = $this->create($f, [[
+            'type' => 'product',
+            'variant' => $sodaVariant->ulid,
+            'quantity' => '1',
+            'fulfillment_type' => OrderType::DineIn->value,
+        ]], $idemKey);
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertSame('3.000', (string) $sodaInv->inventoryStocks()->where('branch_id', $f['branch']->id)->value('quantity'));
+        $this->assertSame('3.500000', $first->total_cost);
+        $this->assertSame('known', $first->cost_status);
+
+        // 6. Unknown cost on normal product (0.000000 average cost) & partial cost in mixed consumption
+        [, $zeroCostVariant] = $this->normalBeverage($f, 'Agua Cortesía', '500 ml', '8.00', '10.000', '0.000000');
+        $unknownConsumption = $this->create($f, [[
+            'type' => 'product',
+            'variant' => $zeroCostVariant->ulid,
+            'quantity' => '2',
+            'fulfillment_type' => OrderType::DineIn->value,
+        ]]);
+        $this->assertSame('unknown', $unknownConsumption->cost_status);
+        $this->assertSame('unknown', $unknownConsumption->effectiveCostStatus());
+        $this->assertSame('0.000000', $unknownConsumption->total_cost);
+        $this->assertSame('0.000', $unknownConsumption->pizzaQuantity());
+
+        $this->actingAs($f['owner'])->withSession($session)
+            ->get(route('internal-consumptions.show', $unknownConsumption->ulid))
+            ->assertOk()
+            ->assertSee('Desconocido');
+
+        $partialMixed = $this->create($f, [
+            $this->pizza([$f['a']], '1'),
+            ['type' => 'product', 'variant' => $zeroCostVariant->ulid, 'quantity' => '1', 'fulfillment_type' => OrderType::DineIn->value],
+        ]);
+        $this->assertSame('partial', $partialMixed->cost_status);
+        $this->assertSame('partial', $partialMixed->effectiveCostStatus());
+        $this->assertSame('1740.000000', $partialMixed->total_cost);
+        $this->assertSame('1.000', $partialMixed->pizzaQuantity());
+    }
+
     private function create(array $f, array $items, ?string $key = null): InternalConsumption
     {
         return app(CreateInternalConsumptionAction::class)->execute($f['company'], $f['branch'], $f['owner'], InternalConsumptionReason::Marketing, 'Campaña octubre', $key ?? (string) Str::ulid(), $items);
@@ -749,5 +1343,34 @@ class InternalConsumptionTest extends TestCase
         $modifier = ProductModifier::query()->create(['company_id' => $f['company']->id, 'name' => $name, 'is_active' => true]);
 
         return ModifierOption::query()->create(['company_id' => $f['company']->id, 'product_modifier_id' => $modifier->id, 'name' => $name, 'type' => $type, 'price_delta' => '0.00', 'inventory_item_id' => $item->id, 'ingredient_id' => $item->ingredient_id, 'quantity' => $quantity, 'unit_id' => $item->unit_id, 'is_active' => true]);
+    }
+
+    /** @return array{0:Product,1:ProductVariant,2:InventoryItem} */
+    private function normalBeverage(array $f, string $productName, string $variantName, string $salePrice, string $stock, string $unitCost): array
+    {
+        $product = Product::factory()->for($f['company'])->create([
+            'name' => $productName,
+            'type' => ProductType::Beverage,
+            'is_active' => true,
+        ]);
+        $variant = ProductVariant::factory()->for($f['company'])->for($product)->create([
+            'name' => $variantName,
+            'price' => $salePrice,
+            'requires_preparation' => false,
+            'is_active' => true,
+        ]);
+        $inv = InventoryItem::query()->create([
+            'company_id' => $f['company']->id,
+            'unit_id' => $f['units']->id,
+            'product_variant_id' => $variant->id,
+            'name' => $productName.' '.$variantName,
+            'is_active' => true,
+        ]);
+        app(ApplyInventoryMovementAction::class)->execute(
+            $f['company'], $f['branch'], $inv, InventoryMovementType::AdjustmentIn,
+            $stock, $unitCost, $f['owner'], reason: 'Stock inicial bebida'
+        );
+
+        return [$product, $variant, $inv];
     }
 }

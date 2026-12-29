@@ -27,6 +27,13 @@ class InternalConsumptionCommandRenderer
 
         foreach ($consumption->items as $item) {
             $snapshot = $item->configuration_snapshot;
+            if (($snapshot['type'] ?? 'pizza') === 'product') {
+                $builder->line(str_repeat('-', 48))->bold()
+                    ->line(UiFormatter::inputQuantity($item->quantity).' x '.mb_strtoupper($item->product_name_snapshot).' · '.mb_strtoupper($item->variant_name_snapshot))->bold(false);
+                $builder->bold()->line(($snapshot['fulfillment_type'] ?? null) === 'takeaway' ? '    PARA LLEVAR' : '    COMER AQUÍ')->bold(false);
+                if ($item->notes) $builder->line('OBS: '.mb_strtoupper($item->notes));
+                continue;
+            }
             $size = ($snapshot['size_key'] ?? null) === 'familiar' ? 'GRANDE' : mb_strtoupper((string) ($snapshot['size_key'] ?? $item->variant_name_snapshot));
             $builder->line(str_repeat('-', 48))->bold()
                 ->line(UiFormatter::inputQuantity($item->quantity).' x PIZZA '.$size)->bold(false);

@@ -170,6 +170,74 @@ class InternalConsumptionReportsTest extends TestCase
         $this->assertFalse($summary['internalConsumptions']['has_incomplete_costs']);
     }
 
+    public function test_period_and_monthly_reports_count_only_pizzas_while_including_normal_product_costs_and_components(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-11 12:00:00', 'America/La_Paz')->utc());
+        $f = $this->fixture();
+        $flour = $this->inventoryItem($f['company'], $f['unit'], 'Harina');
+        $sodaProduct = Product::factory()->for($f['company'])->create(['name' => 'Gaseosa', 'type' => ProductType::Beverage]);
+        $sodaVariant = ProductVariant::factory()->for($f['company'])->for($sodaProduct)->create(['name' => '500 ml']);
+        $sodaItem = InventoryItem::query()->create([
+            'company_id' => $f['company']->id,
+            'unit_id' => $f['unit']->id,
+            'product_variant_id' => $sodaVariant->id,
+            'name' => 'Gaseosa 500 ml',
+            'is_active' => true,
+        ]);
+
+        // Historical pizza consumption without 'type' key (2 pizzas, Bs 10.00)
+        $historical = $this->consumption($f, '2.000', [
+            [$flour, '2.000', 'known', '10.000000'],
+        ]);
+
+        // Mixed consumption: 1 explicit pizza + 3 product lines (Bs 8.00 + Bs 13.50 = Bs 21.50)
+        $mixed = $this->consumption($f, '1.000', [
+            [$flour, '1.000', 'known', '8.000000'],
+            [$sodaItem, '3.000', 'known', '13.500000'],
+        ]);
+        $mixed->items()->firstOrFail()->update([
+            'configuration_snapshot' => ['version' => 1, 'type' => 'pizza', 'size_key' => 'familiar'],
+        ]);
+        InternalConsumptionItem::query()->create([
+            'company_id' => $f['company']->id,
+            'branch_id' => $f['branch']->id,
+            'internal_consumption_id' => $mixed->id,
+            'product_variant_id' => $f['variant']->id,
+            'quantity' => '3.000',
+            'fulfillment_type' => OrderType::DineIn,
+            'product_name_snapshot' => 'Gaseosa',
+            'variant_name_snapshot' => '500 ml',
+            'configuration_snapshot' => ['version' => 1, 'type' => 'product', 'product' => 'Gaseosa', 'variant' => '500 ml'],
+        ]);
+
+        // Product-only consumption: 4 product units, 0 pizzas (Bs 18.00)
+        $productOnly = $this->consumption($f, '4.000', [
+            [$sodaItem, '4.000', 'known', '18.000000'],
+        ]);
+        $productOnly->items()->firstOrFail()->update([
+            'product_name_snapshot' => 'Gaseosa',
+            'variant_name_snapshot' => '500 ml',
+            'configuration_snapshot' => ['version' => 1, 'type' => 'product', 'product' => 'Gaseosa', 'variant' => '500 ml'],
+        ]);
+
+        $this->assertSame('2.000', $historical->fresh()->pizzaQuantity());
+        $this->assertSame('1.000', $mixed->fresh()->pizzaQuantity());
+        $this->assertSame('0.000', $productOnly->fresh()->pizzaQuantity());
+
+        $service = app(InternalConsumptionReportService::class);
+        $period = $service->period($f['company'], $f['branch'], $this->range('today'));
+        $monthly = collect($service->monthly($f['company'], $f['branch'], '2026-10'));
+
+        $this->assertSame(3, $period['consumptions']);
+        $this->assertSame('3.000', $period['pizzas']);
+        $this->assertSame('49.50', $period['known_cost']);
+        $this->assertSame('7.000', $period['by_item']->firstWhere('name', 'Gaseosa 500 ml')['quantity']);
+
+        $marketingRow = $monthly->firstWhere('reason', InternalConsumptionReason::Marketing);
+        $this->assertSame('3.000', $marketingRow['pizzas']);
+        $this->assertSame('49.500000', $marketingRow['cost']);
+    }
+
     private function fixture(): array
     {
         $company = Company::factory()->create();

@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Enums\OrderType;
+use App\Enums\PizzaCompositionContext;
+use App\Enums\ProductType;
 use App\Exceptions\InsufficientStockException;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\InventoryStock;
+use App\Models\ProductVariant;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use DomainException;
@@ -16,6 +19,7 @@ class InternalConsumptionPreparationService
     public function __construct(
         private readonly PizzaCompositionService $composition,
         private readonly InventoryAvailabilityService $availability,
+        private readonly OrderReservationRequirementsService $orderRequirements,
     ) {}
 
     /** @param list<array<string,mixed>> $items */
@@ -28,21 +32,50 @@ class InternalConsumptionPreparationService
         $prepared = [];
         $aggregated = [];
         foreach ($items as $data) {
+            $type = $data['type'] ?? 'pizza'; // Historical payloads were pizza-only.
             $quantity = BigDecimal::of($data['quantity'])->toScale(3, RoundingMode::HalfUp);
             if ($quantity->isLessThanOrEqualTo(0)) {
-                throw new DomainException('La cantidad de cada pizza debe ser mayor que cero.');
+                throw new DomainException('La cantidad de cada línea debe ser mayor que cero.');
+            }
+            $fulfillment = OrderType::from($data['fulfillment_type']);
+            if ($type === 'product') {
+                $variant = ProductVariant::query()->forCompany($company)->where('ulid', $data['variant'])
+                    ->where('is_active', true)->with(['product', 'recipe.items.ingredient.inventoryItem', 'inventoryItem'])->first();
+                if (! $variant || ! $variant->product->is_active || $variant->product->type === ProductType::Pizza) {
+                    throw new DomainException('Selecciona una variante activa de un producto que no sea pizza.');
+                }
+                $baseRequirements = $this->orderRequirements->forVariant($variant, '1');
+                if ($baseRequirements->isEmpty()) {
+                    throw new DomainException("El producto {$variant->product->name} no tiene inventario configurado; no se puede registrar el consumo.");
+                }
+                $requirements = [];
+                foreach ($baseRequirements as $requirement) {
+                    $required = BigDecimal::of($requirement['quantity'])->multipliedBy($quantity)->toScale(3, RoundingMode::HalfUp);
+                    $requirements[] = [...$requirement, 'quantity' => (string) $required];
+                    $id = $requirement['inventory_item']->getKey();
+                    $aggregated[$id] ??= ['inventory_item' => $requirement['inventory_item'], 'quantity' => BigDecimal::zero()];
+                    $aggregated[$id]['quantity'] = $aggregated[$id]['quantity']->plus($required);
+                }
+                $snapshot = ['version' => 1, 'type' => 'product', 'fulfillment_type' => $fulfillment->value,
+                    'product' => $variant->product->name, 'variant' => $variant->name,
+                    'requirements' => array_map(fn (array $r): array => ['inventory_item_id' => $r['inventory_item']->id, 'name' => $r['inventory_item']->name, 'quantity' => $r['quantity']], $requirements)];
+                $prepared[] = ['quantity' => (string) $quantity, 'fulfillment_type' => $fulfillment, 'notes' => $data['notes'] ?? null,
+                    'composition' => ['primary_variant' => $variant, 'snapshot' => $snapshot], 'requirements' => $requirements];
+                continue;
             }
             $modifiers = collect($data['modifiers'] ?? [])->filter(fn (array $modifier): bool => filled($modifier['option'] ?? null))->values()->all();
             $result = $this->composition->compose(
                 $company,
                 $data['sections'],
                 $modifiers,
-                OrderType::from($data['fulfillment_type']),
+                $fulfillment,
                 array_values(array_filter($data['toppings'] ?? [], fn ($value): bool => filled($value))),
+                context: PizzaCompositionContext::InternalConsumption,
             );
             if (($result['snapshot']['inventory_status'] ?? null) !== 'configured') {
                 throw new DomainException('No se puede registrar un consumo interno con una receta pendiente de cantidades.');
             }
+            $result['snapshot']['type'] = 'pizza';
             $requirements = [];
             foreach ($result['requirements'] as $requirement) {
                 $required = BigDecimal::of($requirement['quantity'])->multipliedBy($quantity)->toScale(3, RoundingMode::HalfUp);

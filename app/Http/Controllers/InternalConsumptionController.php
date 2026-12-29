@@ -40,12 +40,23 @@ class InternalConsumptionController extends Controller
     public function create(OrderPosCatalogService $catalog): View
     {
         Gate::authorize('create', InternalConsumption::class);
-        ['pizzaVariants' => $pizzaVariants, 'modifierOptions' => $modifierOptions, 'toppingOptions' => $toppingOptions] = $catalog->forOrderScreen($this->company(), $this->branch());
+        ['pizzaVariants' => $pizzaVariants, 'modifierOptions' => $modifierOptions, 'toppingOptions' => $toppingOptions, 'products' => $products] = $catalog->forOrderScreen($this->company(), $this->branch());
+        $internalProducts = $products->where('type', '!=', \App\Enums\ProductType::Pizza->value)
+            ->map(fn ($product) => [
+                'ulid' => $product->ulid, 'name' => $product->name,
+                'category' => $product->category?->name,
+                'variants' => $product->variants->map(fn ($variant) => [
+                    'ulid' => $variant->ulid, 'name' => $variant->name,
+                    'availability' => $variant->sellable_availability->availableQuantity ?? '0.000',
+                    'availability_status' => $variant->sellable_availability->mode ?? 'unknown',
+                ])->values(),
+            ])->values();
 
         return view('internal-consumptions.create', [
             'pizzaVariants' => $pizzaVariants,
             'modifierOptions' => $modifierOptions,
             'toppingOptions' => $toppingOptions,
+            'internalProducts' => $internalProducts,
             'reasons' => InternalConsumptionReason::cases(),
             'idempotencyKey' => (string) Str::ulid(),
         ]);

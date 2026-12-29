@@ -66,10 +66,16 @@ class InternalConsumption extends Model
 
     public function pizzaQuantity(): string
     {
-        return (string) $this->items->reduce(
-            fn (BigDecimal $total, InternalConsumptionItem $item): BigDecimal => $total->plus($item->quantity),
-            BigDecimal::zero(),
-        )->toScale(3);
+        $items = $this->relationLoaded('items')
+            ? $this->items
+            : $this->items()->get(['id', 'internal_consumption_id', 'quantity', 'configuration_snapshot']);
+
+        return (string) $items
+            ->filter(fn (InternalConsumptionItem $item): bool => ($item->configuration_snapshot['type'] ?? 'pizza') === 'pizza')
+            ->reduce(
+                fn (BigDecimal $total, InternalConsumptionItem $item): BigDecimal => $total->plus($item->quantity),
+                BigDecimal::zero(),
+            )->toScale(3);
     }
 
     public function effectiveCostStatus(): string

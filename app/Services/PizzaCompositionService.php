@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ModifierOptionType;
 use App\Enums\OrderType;
+use App\Enums\PizzaCompositionContext;
 use App\Enums\ProductModifierPurpose;
 use App\Enums\ProductType;
 use App\Models\Company;
@@ -29,7 +30,15 @@ class PizzaCompositionService
      * @param  list<mixed>  $toppingData
      * @return array{unit_price:string, primary_variant:ProductVariant, sections:list<array<string,mixed>>, modifiers:list<array<string,mixed>>, requirements:list<array{inventory_item:InventoryItem,quantity:string}>, snapshot:array<string,mixed>}
      */
-    public function compose(Company $company, array $sectionData, array $modifierData, OrderType $fulfillment, array $toppingData = [], bool $legacy = false): array
+    public function compose(
+        Company $company,
+        array $sectionData,
+        array $modifierData,
+        OrderType $fulfillment,
+        array $toppingData = [],
+        bool $legacy = false,
+        PizzaCompositionContext $context = PizzaCompositionContext::Commercial,
+    ): array
     {
         $legacy = $legacy || app(PizzaExtraEligibility::class)->verifyingLegacy();
         if ($sectionData === [] || count($sectionData) > 4) {
@@ -140,7 +149,16 @@ class PizzaCompositionService
             $inventoryItems[$inventoryItem->id] = $inventoryItem;
 
             if ($option->type === ModifierOptionType::Add) {
-                if (! $legacy) app(PizzaExtraEligibility::class)->assertChargeable($option, $option->price_delta);
+                if (! $legacy) {
+                    if ($context->requiresCommercialPrice()) {
+                        app(PizzaExtraEligibility::class)->assertChargeable($option, $option->price_delta);
+                    } else {
+                        app(PizzaExtraEligibility::class)->assertEligibleExtra($option);
+                    }
+                }
+                if ($option->quantity === null || (! $legacy && ! BigDecimal::of($option->quantity)->isPositive())) {
+                    throw new DomainException("El modificador {$option->name} no tiene inventario y cantidad válidos.");
+                }
                 $quantity = BigRational::of($option->quantity)->multipliedBy($scale);
                 $totals[$inventoryItem->id] = ($totals[$inventoryItem->id] ?? BigRational::zero())->plus($quantity);
                 $price = $price->plus($this->decimal($scale->multipliedBy($option->price_delta), 2));
@@ -190,15 +208,26 @@ class PizzaCompositionService
             $usesSizePrice = $sizeRule?->price_delta !== null;
             $configuredPrice = $usesSizePrice ? $sizeRule->price_delta
                 : (($legacy || $option->sizeRules->whereNotNull('price_delta')->isEmpty()) ? $option->price_delta : null);
-            if (! $legacy) app(PizzaExtraEligibility::class)->assertChargeable($option, $configuredPrice);
+            if (! $legacy) {
+                if ($context->requiresCommercialPrice()) {
+                    app(PizzaExtraEligibility::class)->assertChargeable($option, $configuredPrice);
+                } else {
+                    app(PizzaExtraEligibility::class)->assertEligibleExtra($option);
+                }
+            }
             $appliedPrice = BigDecimal::of($configuredPrice ?? '0');
             $price = $price->plus($appliedPrice);
 
             $inventoryItem = $option->inventoryItem;
+            $quantityRule = $option->sizeRules->firstWhere('size_key', $sizeKey) ?? $sizeRule;
+            $configuredQuantity = $quantityRule?->quantity ?? $option->quantity;
+            if (! $context->requiresCommercialPrice()) {
+                if (! $inventoryItem || ! $inventoryItem->is_active || $configuredQuantity === null || ! BigDecimal::of($configuredQuantity)->isPositive()) {
+                    throw new DomainException('El topping '.$option->name.' no tiene inventario y cantidad válidos.');
+                }
+            }
             $quantity = null;
             if ($inventoryItem) {
-                $quantityRule = $option->sizeRules->firstWhere('size_key', $sizeKey) ?? $sizeRule;
-                $configuredQuantity = $quantityRule?->quantity ?? $option->quantity;
                 if ($legacy && $configuredQuantity === null) {
                     throw new DomainException('El topping '.$option->name.' no tiene una cantidad configurada para este tamaño.');
                 }

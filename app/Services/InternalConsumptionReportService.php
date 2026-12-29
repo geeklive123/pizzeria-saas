@@ -28,7 +28,7 @@ class InternalConsumptionReportService
                 ->where('type', InventoryMovementType::InternalConsumption->value)
                 ->whereDoesntHave('reversals'))
             ->with([
-                'items:id,internal_consumption_id,quantity',
+                'items:id,internal_consumption_id,quantity,configuration_snapshot',
                 'components' => fn ($query) => $query
                     ->whereHas('movement', fn ($movements) => $movements
                         ->where('type', InventoryMovementType::InternalConsumption->value)
@@ -42,9 +42,7 @@ class InternalConsumptionReportService
         $statusCounts = ['known' => 0, 'partial' => 0, 'unknown' => 0, 'known_zero' => 0];
 
         foreach ($consumptions as $consumption) {
-            foreach ($consumption->items as $item) {
-                $pizzaQuantity = $pizzaQuantity->plus($item->quantity);
-            }
+            $pizzaQuantity = $pizzaQuantity->plus($consumption->pizzaQuantity());
 
             $components = $consumption->components;
             $knownComponents = $components->where('cost_status', 'known');
@@ -87,7 +85,10 @@ class InternalConsumptionReportService
 
         return collect(InternalConsumptionReason::cases())->map(function (InternalConsumptionReason $reason) use ($rows): array {
             $matching = $rows->where('reason', $reason);
-            $pizzas = $matching->flatMap->items->reduce(fn (BigDecimal $total, $item): BigDecimal => $total->plus($item->quantity), BigDecimal::zero());
+            $pizzas = $matching->reduce(
+                fn (BigDecimal $total, InternalConsumption $item): BigDecimal => $total->plus($item->pizzaQuantity()),
+                BigDecimal::zero(),
+            );
             $cost = $matching->reduce(fn (BigDecimal $total, InternalConsumption $item): BigDecimal => $total->plus($item->total_cost), BigDecimal::zero());
 
             return ['reason' => $reason, 'pizzas' => (string) $pizzas->toScale(3, RoundingMode::HalfUp), 'cost' => (string) $cost->toScale(6, RoundingMode::HalfUp)];
