@@ -10,16 +10,18 @@ class DeliveryCoverageService
     public function origin(Branch $branch): array
     {
         $origin = config('storefront.delivery.branches.'.$branch->company_id.':'.$branch->id);
-        if (! is_array($origin) || ! isset($origin['latitude'], $origin['longitude'], $origin['free_radius_m'])) {
+        if (! is_array($origin) || ! isset($origin['latitude'], $origin['longitude'])) {
             throw new DomainException('Delivery no está configurado para esta sucursal.');
         }
         [$latitude, $longitude] = $this->coordinates($origin['latitude'], $origin['longitude']);
-        if (! is_numeric($origin['free_radius_m']) || (float) $origin['free_radius_m'] <= 0) {
+        $freeRadius = $origin['free_radius_m'] ?? 0;
+        if (! is_numeric($freeRadius) || ! is_finite((float) $freeRadius) || (float) $freeRadius < 0) {
             throw new DomainException('La cobertura de delivery no está configurada.');
         }
 
         $origin['latitude'] = number_format($latitude, 7, '.', '');
         $origin['longitude'] = number_format($longitude, 7, '.', '');
+        $origin['free_radius_m'] = 0;
 
         return $origin;
     }
@@ -35,7 +37,7 @@ class DeliveryCoverageService
         $a = sin($dlat / 2) ** 2 + cos($lat1) * cos($lat2) * sin($dlon / 2) ** 2;
         $distance = 6371000 * 2 * atan2(sqrt(max(0, min(1, $a))), sqrt(max(0, 1 - $a)));
 
-        return ['distance_m' => round($distance, 3), 'coverage' => $distance <= (float) $origin['free_radius_m'] + 0.000001 ? 'free' : 'outside'];
+        return ['distance_m' => round($distance, 3), 'coverage' => 'outside'];
     }
 
     private function coordinates(mixed $lat, mixed $lon): array

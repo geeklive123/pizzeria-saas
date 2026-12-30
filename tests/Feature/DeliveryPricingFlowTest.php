@@ -46,7 +46,7 @@ class DeliveryPricingFlowTest extends TestCase
             'storefront.delivery.branches' => [$company->id.':'.$branch->id => ['latitude' => 0, 'longitude' => 0, 'free_radius_m' => 800]],
             'storefront.delivery.routing.provider' => 'geoapify', 'storefront.delivery.routing.api_key' => 'test-key']);
         Http::fake(['*' => Http::response(['features' => [['properties' => ['distance' => 2500]]]], 200)]);
-        $quote = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => 0.01, 'longitude' => 0])->assertOk()->assertJsonPath('amount', '12.00')->json();
+        $quote = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => 0.01, 'longitude' => 0])->assertOk()->assertJsonPath('amount', '14.00')->json();
         $payload = ['idempotency_key' => (string) Str::uuid(), 'customer_name' => 'Cliente', 'customer_phone' => '70000000',
             'fulfillment' => 'delivery', 'address' => 'Calle', 'reference' => 'Puerta', 'latitude' => 0.01, 'longitude' => 0,
             'location_confirmed' => true, 'quote_token' => $quote['token'], 'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 2]]];
@@ -56,23 +56,23 @@ class DeliveryPricingFlowTest extends TestCase
         config(['storefront.delivery_payment_preparation_enabled' => true]);
         $this->postJson(route('storefront.preparation.store'), $payload)->assertUnprocessable();
         config(['storefront.delivery_payment_preparation_enabled' => false]);
-        $this->postJson(route('storefront.checkout.store'), $payload + ['delivery_amount' => '0.01'])->assertOk()->assertJsonPath('total', '36.00');
+        $this->postJson(route('storefront.checkout.store'), $payload + ['delivery_amount' => '0.01'])->assertOk()->assertJsonPath('total', '38.00');
         $this->postJson(route('storefront.checkout.store'), $payload)->assertOk();
         unset($this->defaultCookies[config('session.cookie')]);
         $request = OnlineOrderRequest::query()->sole();
-        $this->assertSame('12.00', $request->delivery_amount);
+        $this->assertSame('14.00', $request->delivery_amount);
         $this->assertEquals(2500, $request->delivery_route_distance_m);
         $this->assertSame('24.00', $request->subtotal);
         $this->actingAs($owner)->withSession(['active_company_id' => $company->id, 'active_branch_id' => $branch->id]);
-        $this->get(route('online-orders.show', $request->id))->assertOk()->assertSee('12.00')->assertSee('Confirmar pedido');
+        $this->get(route('online-orders.show', $request->id))->assertOk()->assertSee('14.00')->assertSee('Confirmar pedido');
         $this->post(route('online-orders.transition', $request->id), ['status' => 'confirmed'])->assertRedirect();
         $request->refresh();
         $this->assertNotNull($request->pos_order_id);
-        $this->assertSame('36.00', $request->posOrder->total);
+        $this->assertSame('38.00', $request->posOrder->total);
         $this->assertDatabaseCount('order_delivery_charges', 1);
         $this->assertDatabaseCount('inventory_reservations', 1);
         $this->assertDatabaseHas('inventory_reservations', ['order_id' => $request->pos_order_id, 'inventory_item_id' => $stockItem->id, 'quantity' => 2, 'status' => 'reserved']);
-        $this->assertDatabaseHas('order_delivery_charges', ['order_id' => $request->pos_order_id, 'amount' => 12, 'enabled' => true]);
+        $this->assertDatabaseHas('order_delivery_charges', ['order_id' => $request->pos_order_id, 'amount' => 14, 'enabled' => true]);
         $this->post(route('online-orders.transition', $request->id), ['status' => 'confirmed'])->assertRedirect();
         $this->assertDatabaseCount('order_delivery_charges', 1);
         $this->assertDatabaseCount('inventory_reservations', 1);

@@ -56,6 +56,12 @@ class OnlinePaymentPreparationService
                     throw ValidationException::withMessages(['cash_session' => 'La caja de esta preparación cambió. Inicia una nueva.']);
                 }
                 app(OnlineCommercialVersion::class)->assertUnchanged($preparation);
+                $issued = $preparation->pos_order_id && DB::table('online_qr_operations as operation')
+                    ->join('dynamic_qr_intents as intent', 'intent.id', '=', 'operation.dynamic_qr_intent_id')
+                    ->where('operation.online_order_request_id', $preparation->id)
+                    ->where('operation.company_id', $company->id)->where('operation.branch_id', $branch->id)
+                    ->whereColumn('intent.company_id', 'operation.company_id')->whereColumn('intent.branch_id', 'operation.branch_id')
+                    ->whereIn('intent.generation_phase', ['send_armed', 'generated', 'generation_unknown'])->exists();
                 $deliveryAmount = $preparation->delivery_amount ?? '0.00';
                 if ($preparation->fulfillment === 'pickup') {
                     if (! BigDecimal::of($deliveryAmount)->isZero()) {
@@ -67,14 +73,25 @@ class OnlinePaymentPreparationService
                     } catch (\DomainException) {
                         throw ValidationException::withMessages(['location_confirmed' => 'No se pudo validar la cobertura. Inicia una nueva preparación.']);
                     }
-                    if (! $preparation->delivery_quote_expires_at || $preparation->delivery_quote_expires_at->isPast()
-                    || $preparation->delivery_tariff_version !== 'delivery-2026-1'
-                    || ($coverage['coverage'] === 'free' && ($preparation->delivery_coverage !== 'free'
-                        || $preparation->delivery_quote_status !== 'not_required' || ! BigDecimal::of($deliveryAmount)->isZero()))
-                    || ($coverage['coverage'] !== 'free' && ($preparation->delivery_coverage !== 'paid'
-                        || $preparation->delivery_quote_status !== 'quoted' || $preparation->delivery_quote_provider !== 'geoapify'
-                        || ! is_numeric($preparation->delivery_route_distance_m)
-                        || DeliveryQuoteService::priceForRoute((float) $preparation->delivery_route_distance_m) !== $deliveryAmount))) {
+                    $tariffValid = $issued
+                        ? DeliveryQuoteService::supportsHistoricalVersion($preparation->delivery_tariff_version)
+                        : $preparation->delivery_tariff_version === DeliveryQuoteService::TARIFF_VERSION;
+                    $quoteExpired = ! $preparation->delivery_quote_expires_at || (! $issued && $preparation->delivery_quote_expires_at->isPast());
+                    $historicalIssuedFreeValid = $issued
+                        && $preparation->delivery_tariff_version === 'delivery-2026-1'
+                        && $preparation->delivery_coverage === 'free'
+                        && $preparation->delivery_quote_status === 'not_required'
+                        && $preparation->delivery_route_distance_m === null
+                        && BigDecimal::of($deliveryAmount)->isZero()
+                        && $coverage['distance_m'] <= ((float) ($preparation->delivery_radius_m ?: 800)) + 0.001;
+                    $paidQuoteValid = $preparation->delivery_coverage === 'paid'
+                        && $preparation->delivery_quote_status === 'quoted'
+                        && $preparation->delivery_quote_provider === 'geoapify'
+                        && is_numeric($preparation->delivery_route_distance_m)
+                        && ((float) $preparation->delivery_route_distance_m > 0
+                            || ($preparation->delivery_tariff_version === DeliveryQuoteService::TARIFF_VERSION && (float) $preparation->delivery_route_distance_m >= 0))
+                        && DeliveryQuoteService::priceForRoute((float) $preparation->delivery_route_distance_m, (string) $preparation->delivery_tariff_version) === $deliveryAmount;
+                    if ($quoteExpired || ! $tariffValid || (! $historicalIssuedFreeValid && ! $paidQuoteValid)) {
                         throw ValidationException::withMessages(['location_confirmed' => 'La cotizacion vencio o requiere revision. Vuelve a cotizar.']);
                     }
                 } else {
@@ -112,12 +129,6 @@ class OnlinePaymentPreparationService
                     if ($line->configuration !== null && ($current === null || ! $configurationService->matches($line->configuration, $current))) {
                         // The reservation verifier above must already have checked the original order.
                         // Only a previously issued intent may use the historical pricing rules.
-                        $issued = $preparation->pos_order_id && DB::table('online_qr_operations as operation')
-                            ->join('dynamic_qr_intents as intent', 'intent.id', '=', 'operation.dynamic_qr_intent_id')
-                            ->where('operation.online_order_request_id', $preparation->id)
-                            ->where('operation.company_id', $company->id)->where('operation.branch_id', $branch->id)
-                            ->whereColumn('intent.company_id', 'operation.company_id')->whereColumn('intent.branch_id', 'operation.branch_id')
-                            ->whereIn('intent.generation_phase', ['send_armed', 'generated', 'generation_unknown'])->exists();
                         try {
                             $current = $issued ? app(PizzaExtraEligibility::class)->withLegacy(
                                 fn () => $configurationService->calculate($company, $variant, $line->configuration['selection'] ?? [])

@@ -1007,7 +1007,7 @@ const initCheckout = () => {
             if (externalReviewRequired || previousPreparation?.dirty || previousPreparation?.paid || previousPreparation?.qrRequested || previousPreparation?.qrExpires) {
                 throw new Error('El pedido anterior requiere revisión antes de continuar. Contacta al restaurante.');
             }
-            if (form.dataset.preparationEnabled === 'true' && ((fulfillment.fulfillment === 'delivery' && ['free', 'paid'].includes(fulfillment.quote_coverage))
+            if (form.dataset.preparationEnabled === 'true' && ((fulfillment.fulfillment === 'delivery' && fulfillment.quote_coverage === 'paid')
                 || (fulfillment.fulfillment === 'pickup' && form.dataset.onlineQrEnabled === 'true'))) {
                 const attempt = await prepareDelivery(fulfillment, revision);
                 requireCurrentPreparation(revision, attempt.key);

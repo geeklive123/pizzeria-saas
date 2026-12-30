@@ -866,6 +866,13 @@ class DynamicQrTest extends TestCase
         config()->set('storefront.demo_mode', false);
         config()->set('storefront.delivery_payment_preparation_enabled', true);
         config()->set('storefront.delivery.branches', [$this->company->id.':'.$this->branch->id => ['latitude' => -17.3769946, 'longitude' => -66.1771762, 'free_radius_m' => 800]]);
+        app()->instance(\App\Services\DeliveryRouteService::class, new class extends \App\Services\DeliveryRouteService
+        {
+            public function distanceMetres(string $originLat, string $originLon, string $lat, string $lon): float
+            {
+                return 650.0;
+            }
+        });
         $this->postJson(route('storefront.preparation.store'), [
             'idempotency_key' => (string) Str::uuid(), 'customer_name' => 'Cliente', 'customer_phone' => '70000000',
             'fulfillment' => 'delivery', 'address' => 'Calle de prueba', 'reference' => 'Referencia',

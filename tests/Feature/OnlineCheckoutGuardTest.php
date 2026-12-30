@@ -89,7 +89,7 @@ class OnlineCheckoutGuardTest extends TestCase
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $first])->assertOk()->assertJsonPath('status', 'pending');
         $this->assertSame('payment_preparation', DB::table('online_order_requests')->where('idempotency_key', $first)->value('status'));
         $bank->paidQr = true;
-        $bank->paymentAmount = '36.00';
+        $bank->paymentAmount = '38.00';
         app(DynamicQrAction::class)->check(DynamicQrIntent::query()->sole());
         $this->postJson(route('storefront.preparation.qr.status'), ['idempotency_key' => $first])->assertOk()->assertJsonPath('status', 'paid');
         $this->postJson(route('storefront.checkout.identity.recover'))->assertOk()
@@ -98,7 +98,7 @@ class OnlineCheckoutGuardTest extends TestCase
         DB::table('payments')->update(['amount' => '1.00']);
         $this->postJson(route('storefront.preparation.store'), $input)->assertUnprocessable();
         $this->assertNotNull(DynamicQrIntent::query()->sole()->active_checkout_guard_id);
-        DB::table('payments')->update(['amount' => '36.00']);
+        DB::table('payments')->update(['amount' => '38.00']);
         $expiry = DynamicQrIntent::query()->sole()->getRawOriginal('expires_at');
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
         $this->assertSame($expiry, DynamicQrIntent::query()->sole()->getRawOriginal('expires_at'));
@@ -169,12 +169,12 @@ class OnlineCheckoutGuardTest extends TestCase
         $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
         $this->postJson(route('storefront.preparation.order'), ['idempotency_key' => $input['idempotency_key']])->assertOk();
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $oldKey])->assertUnprocessable();
-        $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $input['idempotency_key']])->assertOk()->assertJsonPath('amount', '36.00')->assertJsonPath('status', 'pending');
+        $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $input['idempotency_key']])->assertOk()->assertJsonPath('amount', '38.00')->assertJsonPath('status', 'pending');
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $input['idempotency_key']])->assertOk();
         $this->assertSame(1, $bank->generations);
         $generation = Http::recorded(fn ($request) => str_contains($request->url(), '/generateQR'))->sole()[0];
-        $this->assertStringContainsString('"amount":36.00', $generation->body());
-        $this->assertEquals('36.00', DB::table('orders')->orderByDesc('id')->value('total'));
+        $this->assertStringContainsString('"amount":38.00', $generation->body());
+        $this->assertEquals('38.00', DB::table('orders')->orderByDesc('id')->value('total'));
         $this->assertDatabaseCount('order_delivery_charges', 2);
         $this->assertDatabaseCount('inventory_reservations', 2);
         try {
@@ -195,7 +195,7 @@ class OnlineCheckoutGuardTest extends TestCase
         $this->assertDatabaseCount('orders', 2);
         $this->assertDatabaseCount('payments', 0);
         $bank->paidQr = true;
-        $bank->paymentAmount = '36.00';
+        $bank->paymentAmount = '38.00';
         app(DynamicQrAction::class)->check(DynamicQrIntent::query()->sole());
         $intent = DynamicQrIntent::query()->sole();
         $this->assertSame('reconciliation_required', $intent->status->value);

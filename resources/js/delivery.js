@@ -16,12 +16,9 @@ export function initDelivery(form) {
     let map, marker, point, confirmed = false, distance = null, request, coverageRequest, reverseRequest, timer, quoteTimer, expiryTimer, quoteSequence = 0, addressSequence = 0, automaticAddress = null;
     const updateSummary = () => {
         form.dataset.deliveryQuoteCoverage = confirmed ? distance.coverage : '';
-        const paid = confirmed && distance.coverage === 'paid';
         const note = document.querySelector('[data-preparation-note]');
         const legal = document.querySelector('[data-checkout-legal-note]');
-        if (paid && note) note.hidden = true;
-        if (paid && legal) legal.textContent = 'El restaurante revisará tu solicitud. No se registra un pago ni se descuenta inventario.';
-        if (!paid && form.dataset.preparationEnabled === 'true' && form.querySelector('input[name="fulfillment"]:checked')?.value === 'delivery') {
+        if (form.dataset.preparationEnabled === 'true' && form.querySelector('input[name="fulfillment"]:checked')?.value === 'delivery') {
             if (note) note.hidden = false;
             if (legal) legal.textContent = form.dataset.onlineQrEnabled === 'true'
                 ? 'Al preparar el QR se reserva inventario. El pago requiere confirmación bancaria.'
@@ -38,13 +35,11 @@ export function initDelivery(form) {
             const result = await response.json();
             if (sequence !== quoteSequence) return;
             if (result.coverage === 'consult') {
-                costWarning.hidden = false; status.textContent = 'Consultar precio: la ruta supera 14 km.'; return;
+                costWarning.hidden = false; status.textContent = 'Consultar precio: la ruta supera 18 km.'; return;
             }
-            if (!result.token || !['free', 'paid'].includes(result.coverage) || result.expires_at * 1000 <= Date.now()) throw new Error();
+            if (!result.token || result.coverage !== 'paid' || !Number.isFinite(Number(result.route_distance_m)) || result.expires_at * 1000 <= Date.now()) throw new Error();
             distance = result; confirmed = true; updateSummary();
-            status.textContent = result.coverage === 'free'
-                ? `${Math.round(result.distance_m)} m en línea recta · Delivery gratuito · Bs 0,00.`
-                : `${Math.round(result.route_distance_m)} m por calles · Envío Bs ${result.amount}.`;
+            status.textContent = `${Math.round(result.route_distance_m)} m por calles · Envío Bs ${result.amount}.`;
             expiryTimer = setTimeout(() => {
                 if (sequence !== quoteSequence) return;
                 distance = null; invalidate(); status.textContent = 'La cotización venció. Selecciona nuevamente el punto.';
@@ -101,7 +96,6 @@ export function initDelivery(form) {
         if (active && !map) {
             map = L.map(panel.querySelector('[data-delivery-map]')).setView(origin, 15);
             L.tileLayer(panel.dataset.tileUrl, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
-            L.circle(origin, { radius: Number(panel.dataset.radius), color: '#a33a25', fillOpacity: 0.08, interactive: false }).addTo(map);
             L.circleMarker(origin, { radius: 7, color: '#70251c', fillOpacity: 1, interactive: false }).addTo(map);
             map.on('click', (event) => select(event.latlng.lat, event.latlng.lng));
         }

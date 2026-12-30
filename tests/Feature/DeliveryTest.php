@@ -45,6 +45,13 @@ class DeliveryTest extends TestCase
         config()->set('storefront.delivery_payment_preparation_enabled', false);
         config()->set('storefront.online_pos_conversion_enabled', true);
         config()->set('storefront.delivery.branches', [$this->company->id.':'.$this->branch->id => ['latitude' => -17.3769946, 'longitude' => -66.1771762, 'free_radius_m' => 800]]);
+        app()->instance(\App\Services\DeliveryRouteService::class, new class extends \App\Services\DeliveryRouteService
+        {
+            public function distanceMetres(string $originLat, string $originLon, string $lat, string $lon): float
+            {
+                return 650.0;
+            }
+        });
     }
 
     private function payload(array $extra = []): array
@@ -59,17 +66,20 @@ class DeliveryTest extends TestCase
     {
         $service = app(DeliveryCoverageService::class);
         $delta = rad2deg(800 / 6371000);
-        $this->assertSame('free', $service->calculate($this->branch, -17.3769946 + $delta - 0.0000001, -66.1771762)['coverage']);
-        $this->assertSame('free', $service->calculate($this->branch, -17.3769946 + $delta, -66.1771762)['coverage']);
+        $this->assertSame(0, $service->origin($this->branch)['free_radius_m']);
+        $this->assertSame('outside', $service->calculate($this->branch, -17.3769946 + $delta - 0.0000001, -66.1771762)['coverage']);
+        $this->assertSame('outside', $service->calculate($this->branch, -17.3769946 + $delta, -66.1771762)['coverage']);
         $this->assertSame('outside', $service->calculate($this->branch, -17.3769946 + $delta + 0.0000001, -66.1771762)['coverage']);
     }
 
     public function test_preview_and_persisted_coverage_use_the_same_coordinate_precision(): void
     {
         $latitude = -17.3769946 + rad2deg(799 / 6371000);
-        $preview = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => $latitude, 'longitude' => -66.1771762])->assertOk()->json();
-        $this->postJson(route('storefront.checkout.store'), $this->payload(['latitude' => $latitude, 'quote_token' => $preview['token']]))->assertOk()->assertJsonPath('delivery_coverage', 'free');
-        $this->assertSame('free', OnlineOrderRequest::query()->sole()->delivery_coverage);
+        $preview = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => $latitude, 'longitude' => -66.1771762])
+            ->assertOk()->assertJsonPath('coverage', 'paid')->assertJsonPath('amount', '10.00')->json();
+        $this->postJson(route('storefront.checkout.store'), $this->payload(['latitude' => $latitude, 'quote_token' => $preview['token']]))
+            ->assertOk()->assertJsonPath('delivery_coverage', 'paid')->assertJsonPath('delivery_amount', '10.00')->assertJsonPath('total', '34.00');
+        $this->assertSame('paid', OnlineOrderRequest::query()->sole()->delivery_coverage);
     }
 
     public function test_origin_snapshot_matches_the_precision_used_for_coverage(): void
@@ -84,13 +94,15 @@ class DeliveryTest extends TestCase
     public function test_free_delivery_is_idempotent_and_confirmed_in_pos_without_a_payment(): void
     {
         $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
-        $payload = $this->payload(['distance_m' => 999999, 'coverage' => 'quote_required']);
-        $this->postJson(route('storefront.checkout.store'), $payload)->assertOk()->assertJsonPath('delivery_coverage', 'free');
+        $payload = $this->payload(['distance_m' => 999999, 'coverage' => 'free']);
+        $this->postJson(route('storefront.checkout.store'), $payload)->assertOk()
+            ->assertJsonPath('delivery_coverage', 'paid')->assertJsonPath('delivery_amount', '10.00')->assertJsonPath('total', '34.00');
         $this->postJson(route('storefront.checkout.store'), $payload)->assertOk();
         unset($this->defaultCookies[config('session.cookie')]);
         $request = OnlineOrderRequest::query()->sole();
         $this->assertSame('delivery', $request->fulfillment);
-        $this->assertSame('not_required', $request->delivery_quote_status);
+        $this->assertSame('quoted', $request->delivery_quote_status);
+        $this->assertSame('10.00', $request->delivery_amount);
         $this->assertSame('Calle de prueba', $request->delivery_address);
         $this->assertEquals(0, $request->delivery_distance_m);
         $this->assertDatabaseCount('payments', 0);
@@ -100,6 +112,7 @@ class DeliveryTest extends TestCase
         $this->actingAs($owner)->withSession(['active_company_id' => $this->company->id, 'active_branch_id' => $this->branch->id]);
         $this->post(route('online-orders.transition', $request->id), ['status' => 'confirmed'])->assertRedirect();
         $this->assertNotNull($request->fresh()->pos_order_id);
+        $this->assertSame('34.00', $request->fresh()->posOrder->total);
         $this->assertStringContainsString('Calle de prueba', $request->fresh()->posOrder->notes);
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('payments', 0);

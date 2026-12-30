@@ -56,7 +56,7 @@ function setup(saved = new Map(), initialResponses = [], preparation = false, op
         cart: [{ variantUlid: 'variant', quantity: 2, price: '0.01' }],
         localStorage: { getItem: (name) => saved.get(name) ?? null, setItem: (name, value) => saved.set(name, value), removeItem: (name) => saved.delete(name) },
         saveCart() { cleared++; }, toast() {}, crypto: { subtle: webcrypto.subtle, randomUUID: () => nextKey++ ? 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' : 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }, TextEncoder,
-        ...(preparation ? { initDelivery: () => ({ payload: () => options.pickup ? ({ fulfillment: 'pickup' }) : ({ fulfillment: 'delivery', address: 'Calle', reference: 'Porton', latitude: -17.37, longitude: -66.17, location_confirmed: true, quote_coverage: 'free', quote_token: 'signed-quote' }) }) } : {}),
+        ...(preparation ? { initDelivery: () => ({ payload: () => options.pickup ? ({ fulfillment: 'pickup' }) : ({ fulfillment: 'delivery', address: 'Calle', reference: 'Porton', latitude: -17.37, longitude: -66.17, location_confirmed: true, quote_coverage: 'paid', quote_token: 'signed-quote' }) }) } : {}),
         FormData: class { get(name) { return { customer_name: 'Cliente', customer_phone: '70000000', notes: '' }[name]; } },
         fetch: async (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); notifyFirstCall(); const response = responses.shift(); if (response instanceof Error) throw response; return response; },
     };

@@ -122,9 +122,17 @@ class OnlineQrHttpTest extends TestCase
         BankQrSetting::query()->create(['company_id' => $company->id, 'active_scope' => $company->id.':company',
             'credentials' => ['username' => 'fake', 'password' => 'fake', 'aes_key' => 'fake', 'account_credit' => 'fake']]);
         $bank = new SimulatedOnlineBank;
+        $bank->paymentAmount = '34.00';
         $bank->authFail = in_array($resolutionType, ['legacy_unissued', 'legacy_unissued_cancelled'], true);
         $bank->invalidImage = $resolutionType === 'uncertain_known_qr';
         $bank->install();
+        app()->instance(\App\Services\DeliveryRouteService::class, new class extends \App\Services\DeliveryRouteService
+        {
+            public function distanceMetres(string $originLat, string $originLon, string $lat, string $lon): float
+            {
+                return 650.0;
+            }
+        });
         $key = (string) Str::uuid();
         $input = ['idempotency_key' => $key, 'customer_name' => 'Cliente', 'customer_phone' => '70000000', 'fulfillment' => 'delivery',
             'address' => 'Calle', 'reference' => 'Portón', 'latitude' => -17.3769946, 'longitude' => -66.1771762, 'location_confirmed' => true,
@@ -217,7 +225,7 @@ class OnlineQrHttpTest extends TestCase
             return;
         }
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending')
-            ->assertJsonPath('amount', '24.00')->assertJsonPath('qr_image', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
+            ->assertJsonPath('amount', '34.00')->assertJsonPath('qr_image', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending');
         $operation = DB::table('online_qr_operations')->sole();
         $intent = DB::table('dynamic_qr_intents')->sole();
@@ -230,7 +238,7 @@ class OnlineQrHttpTest extends TestCase
         $this->assertSame(false, $generation['modifyAmount']);
         $this->assertSame($intent->commercial_reference, $generation['transactionId']);
         $this->assertNotSame($bank->transactionId, $generation['transactionId']);
-        $this->assertStringContainsString('"amount":24.00', $generation->body());
+        $this->assertStringContainsString('"amount":34.00', $generation->body());
         $this->assertSame(1, $bank->generations);
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('inventory_reservations', 1);
@@ -285,8 +293,8 @@ class OnlineQrHttpTest extends TestCase
             $this->postJson($statusUrl, ['idempotency_key' => $key])->assertStatus(419);
             $this->withoutMiddleware(PreventRequestForgery::class);
             $this->postJson($statusUrl, ['idempotency_key' => $key])->assertOk()
-                ->assertJsonPath('status', 'pending')->assertJsonPath('amount', '24.00')
-                ->assertJsonPath('subtotal', '24.00')->assertJsonPath('delivery_amount', '0.00')
+                ->assertJsonPath('status', 'pending')->assertJsonPath('amount', '34.00')
+                ->assertJsonPath('subtotal', '24.00')->assertJsonPath('delivery_amount', '10.00')
                 ->assertJsonPath('fulfillment', 'delivery')->assertJsonPath('customer_name', 'Cliente')
                 ->assertJsonPath('customer_phone', '70000000')->assertJsonPath('delivery_address', 'Calle')
                 ->assertJsonPath('delivery_reference', $input['reference'])
@@ -403,7 +411,7 @@ class OnlineQrHttpTest extends TestCase
         if (in_array($resolutionType, ['cancel', 'cancel_expired'], true)) {
             $requestId = DB::table('online_order_requests')->where('idempotency_key', $key)->value('id');
             $url = route('online-orders.qr-disposition', $requestId);
-            $inputDisposition = ['disposition' => 'cancel', 'amount' => '24.00', 'action_date' => now()->toDateString(),
+            $inputDisposition = ['disposition' => 'cancel', 'amount' => '34.00', 'action_date' => now()->toDateString(),
                 'reason' => 'Cancelación revisada', 'evidence' => 'Confirmación bancaria caso 123', 'confirmed' => '1'];
             $otherUser = User::factory()->create();
             Membership::factory()->for($company)->for($otherUser)->create(['role' => 'cashier']);
@@ -647,7 +655,7 @@ class OnlineQrHttpTest extends TestCase
         if ($resolutionType === 'invalid_reservation') {
             $forged = DynamicQrIntent::query()->findOrFail($intent->id);
             $forged->bank_status = '1';
-            $forged->reconciliation_data = ['qrId' => $forged->bank_qr_id, 'currency' => 'BOB', 'amount' => '24.00'];
+            $forged->reconciliation_data = ['qrId' => $forged->bank_qr_id, 'currency' => 'BOB', 'amount' => '34.00'];
             try {
                 DB::transaction(fn () => OnlineOrderActionContext::fromConfirmedIntent($forged,
                     Order::query()->findOrFail($operation->pos_order_id), $cash->fresh(), User::query()->findOrFail($operation->system_user_id)));
@@ -763,7 +771,7 @@ class OnlineQrHttpTest extends TestCase
         $this->assertSame($intent->commercial_reference, $generation['transactionId']);
         $this->assertNotSame($intent->commercial_reference, $confirmedIntent->reconciliation_data['transactionId']);
         $this->assertEquals($operation->pos_order_id, DB::table('payments')->where('id', $confirmedIntent->payment_id)->value('order_id'));
-        $this->assertSame('24.00', app(CashSessionSummaryService::class)->calculate($cash->fresh())['qr_payments']);
+        $this->assertSame('34.00', app(CashSessionSummaryService::class)->calculate($cash->fresh())['qr_payments']);
         $this->assertDatabaseCount('cash_movements', 0);
         $this->assertSame(1, DB::table('inventory_movements')->where('type', InventoryMovementType::OrderConsumption->value)->count());
         $this->assertSame(2, DB::table('print_attempts')->count());
@@ -869,7 +877,7 @@ class OnlineQrHttpTest extends TestCase
                 $this->assertDatabaseHas('online_qr_resolutions', ['id' => $resolutionId, 'resolution' => $resolutionType]);
             }
         }
-        $disposition = ['disposition' => $resolutionType, 'amount' => '24.00', 'action_date' => now()->toDateString(),
+        $disposition = ['disposition' => $resolutionType, 'amount' => '34.00', 'action_date' => now()->toDateString(),
             'reason' => 'Resolución documentada', 'evidence' => 'Comprobante interno 123', 'confirmed' => '1'];
         $this->post(route('online-orders.qr-disposition', $lateRequestId), $disposition)->assertSessionHasNoErrors()->assertRedirect();
         $this->post(route('online-orders.qr-disposition', $lateRequestId), $disposition)->assertSessionHasNoErrors()->assertRedirect();

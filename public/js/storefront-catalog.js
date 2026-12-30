@@ -1721,7 +1721,7 @@ export function initCheckoutAndCartUI(doc = document, win = window) {
                 setFieldError('delivery_quote', msg);
                 issues.push(msg);
                 firstFocus ??= deliveryAddressInput;
-            } else if (isQuoting || !['free', 'paid'].includes(coverage)) {
+            } else if (isQuoting || coverage !== 'paid') {
                 const msg = isQuoting
                     ? 'Esperando la cotización de delivery. Intenta nuevamente en un instante.'
                     : 'Selecciona tu ubicación exacta en el mapa para cotizar el delivery.';

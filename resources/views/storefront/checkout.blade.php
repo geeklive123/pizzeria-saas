@@ -312,7 +312,6 @@
                         hidden
                         data-latitude="{{ $delivery['latitude'] }}"
                         data-longitude="{{ $delivery['longitude'] }}"
-                        data-radius="{{ $delivery['free_radius_m'] }}"
                         data-tile-url="{{ config('storefront.delivery.tile_url') }}"
                         data-search-url="{{ route('storefront.delivery.search') }}"
                         data-reverse-url="{{ route('storefront.delivery.reverse') }}"
@@ -384,7 +383,7 @@
                                     <p class="delivery-status" data-delivery-status role="status" aria-live="polite">Toca el mapa o busca una dirección para calcular el envío.</p>
                                     <p class="delivery-cost-warning" data-delivery-cost-warning hidden>Consulta el precio con el restaurante o elige recoger en tienda.</p>
                                     <p class="checkout-field-error" data-field-error="delivery_quote" hidden></p>
-                                    <p class="summary-note delivery-policy-note">Gratis hasta {{ $delivery['free_radius_m'] }} m en línea recta. Fuera de esa zona calculamos el envío por calles.</p>
+                                    <p class="summary-note delivery-policy-note">Calculamos el costo de envío según la distancia real por calles (tarifa mínima Bs 10.00, cobertura hasta 18 km).</p>
                                 </div>
                             </div>
 
@@ -423,7 +422,7 @@
                                     @if($delivery)
                                         <span
                                             class="checkout-tip-badge"
-                                            title="Gratis hasta {{ $delivery['free_radius_m'] }} m en línea recta; fuera de ese radio se cotiza según distancia vial."
+                                            title="El envío se cotiza según la distancia real por calles (desde Bs 10.00 hasta 18 km)."
                                             aria-label="Información de tarifa de delivery"
                                         >ⓘ</span>
                                     @endif

@@ -14,9 +14,10 @@ return [
             'provider' => env('DELIVERY_ROUTING_PROVIDER', 'geoapify'),
             'api_key' => env('DELIVERY_ROUTING_API_KEY'),
             'mode' => env('DELIVERY_ROUTING_MODE', 'drive'),
+            'type' => env('DELIVERY_ROUTING_TYPE', 'short'),
         ],
         'branches' => [
-            '1:1' => ['latitude' => env('DELIVERY_LATITUDE', -17.3769946), 'longitude' => env('DELIVERY_LONGITUDE', -66.1771762), 'free_radius_m' => env('DELIVERY_FREE_RADIUS_M', 800)],
+            '1:1' => ['latitude' => env('DELIVERY_LATITUDE', -17.3769946), 'longitude' => env('DELIVERY_LONGITUDE', -66.1771762), 'free_radius_m' => env('DELIVERY_FREE_RADIUS_M', 0)],
         ],
         'tile_url' => env('DELIVERY_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
         'photon_url' => env('DELIVERY_PHOTON_URL', 'https://photon.komoot.io/api/'),

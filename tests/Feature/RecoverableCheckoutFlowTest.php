@@ -86,7 +86,15 @@ class RecoverableCheckoutFlowTest extends TestCase
         BankQrSetting::query()->create(['company_id' => $company->id, 'active_scope' => $company->id.':company',
             'credentials' => ['username' => 'fake', 'password' => 'fake', 'aes_key' => 'fake', 'account_credit' => 'fake']]);
         $bank = new SimulatedOnlineBank;
+        $bank->paymentAmount = '34.00';
         $bank->install();
+        app()->instance(\App\Services\DeliveryRouteService::class, new class extends \App\Services\DeliveryRouteService
+        {
+            public function distanceMetres(string $originLat, string $originLon, string $lat, string $lon): float
+            {
+                return 650.0;
+            }
+        });
         $key = (string) Str::uuid();
         $input = ['idempotency_key' => $key, 'customer_name' => 'Cliente', 'customer_phone' => '70000000', 'fulfillment' => 'delivery',
             'address' => 'Calle', 'reference' => 'Portón', 'latitude' => -17.3769946, 'longitude' => -66.1771762, 'location_confirmed' => true,
@@ -94,7 +102,7 @@ class RecoverableCheckoutFlowTest extends TestCase
             'items' => [['variant_ulid' => $variant->ulid, 'quantity' => 2]]];
         $prepared = $this->postJson(route('storefront.preparation.store'), $input)->assertOk();
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending')
-            ->assertJsonPath('amount', '24.00')->assertJsonPath('qr_image', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
+            ->assertJsonPath('amount', '34.00')->assertJsonPath('qr_image', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=');
         $this->postJson(route('storefront.preparation.qr'), ['idempotency_key' => $key])->assertOk()->assertJsonPath('status', 'pending');
         $operation = DB::table('online_qr_operations')->sole();
         $intent = DB::table('dynamic_qr_intents')->sole();
@@ -107,7 +115,7 @@ class RecoverableCheckoutFlowTest extends TestCase
         $this->assertSame(false, $generation['modifyAmount']);
         $this->assertSame($intent->commercial_reference, $generation['transactionId']);
         $this->assertNotSame($bank->transactionId, $generation['transactionId']);
-        $this->assertStringContainsString('"amount":24.00', $generation->body());
+        $this->assertStringContainsString('"amount":34.00', $generation->body());
         $this->assertSame(1, $bank->generations);
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('inventory_reservations', 1);
@@ -226,7 +234,15 @@ class RecoverableCheckoutFlowTest extends TestCase
         BankQrSetting::query()->create(['company_id' => $company->id, 'active_scope' => $company->id.':company',
             'credentials' => ['username' => 'fake', 'password' => 'fake', 'aes_key' => 'fake', 'account_credit' => 'fake']]);
         $bank = new SimulatedOnlineBank;
+        $bank->paymentAmount = '34.00';
         $bank->install();
+        app()->instance(\App\Services\DeliveryRouteService::class, new class extends \App\Services\DeliveryRouteService
+        {
+            public function distanceMetres(string $originLat, string $originLon, string $lat, string $lon): float
+            {
+                return 650.0;
+            }
+        });
         $key = (string) Str::uuid();
         $input = ['idempotency_key' => $key, 'customer_name' => 'Cliente', 'customer_phone' => '70000000', 'fulfillment' => 'delivery',
             'address' => 'Calle', 'reference' => 'Portón', 'latitude' => -17.3769946, 'longitude' => -66.1771762, 'location_confirmed' => true,

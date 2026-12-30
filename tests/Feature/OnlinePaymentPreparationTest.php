@@ -60,6 +60,13 @@ class OnlinePaymentPreparationTest extends TestCase
         config()->set('storefront.delivery_payment_preparation_enabled', false);
         config()->set('storefront.online_pos_conversion_enabled', true);
         config()->set('storefront.delivery.branches', [$this->company->id.':'.$this->branch->id => ['latitude' => -17.3769946, 'longitude' => -66.1771762, 'free_radius_m' => 800]]);
+        app()->instance(\App\Services\DeliveryRouteService::class, new class extends \App\Services\DeliveryRouteService
+        {
+            public function distanceMetres(string $originLat, string $originLon, string $lat, string $lon): float
+            {
+                return 650.0;
+            }
+        });
     }
 
     private function input(): array
@@ -90,7 +97,7 @@ class OnlinePaymentPreparationTest extends TestCase
         $snapshot = json_decode($version->snapshot, true, flags: JSON_THROW_ON_ERROR);
         $this->assertSame('BOB', $snapshot['currency']);
         $this->assertSame('0.00', $snapshot['discount_total']);
-        $this->assertSame('24', (string) ((float) $snapshot['total']));
+        $this->assertSame('34', (string) ((float) $snapshot['total']));
         $this->assertSame('12', (string) ((float) $snapshot['items'][0]['unit_price']));
         $data['idempotency_key'] = (string) Str::uuid();
         $data['items'][0]['quantity'] = 1;
@@ -363,7 +370,7 @@ class OnlinePaymentPreparationTest extends TestCase
         $data = $this->input();
         $data['latitude'] = -17.40;
         $data['quote_token'] = app(\App\Services\DeliveryQuoteService::class)->create($this->branch, $data['latitude'], $data['longitude'])['token'];
-        $this->postJson(route('storefront.preparation.store'), $data)->assertOk()->assertJsonPath('total', '36.00');
+        $this->postJson(route('storefront.preparation.store'), $data)->assertOk()->assertJsonPath('total', '38.00');
         $this->travel(11)->minutes();
         $this->postJson(route('storefront.preparation.order'), ['idempotency_key' => $data['idempotency_key']])->assertUnprocessable();
         $this->assertDatabaseCount('orders', 0);
@@ -499,6 +506,8 @@ class OnlinePaymentPreparationTest extends TestCase
         $operation = app(PrepareOnlineQrOperation::class)->execute($this->company, $this->branch, $preparation);
         $order = app(CreateTakeawayOrderAction::class)->execute($this->company, $this->branch, $this->owner);
         $item = app(AddOrderItemAction::class)->execute($order, $this->variant, 2, $this->owner);
+        app(\App\Actions\UpdateOrderDeliveryChargeAction::class)->execute($order, $this->owner, '10.00');
+        $order = app(\App\Services\OrderTotalsService::class)->recalculate($order->fresh());
         // The online order creator is not implemented yet; construct its expected audited linkage.
         $order->update(['created_by' => $operation->system_user_id]);
         $item->update(['created_by' => $operation->system_user_id]);
@@ -623,7 +632,7 @@ class OnlinePaymentPreparationTest extends TestCase
         $this->assertNotSame($this->owner->id, $order->created_by);
         $this->assertSame($operation->system_user_id, $order->created_by);
         $this->assertSame('open', $order->status->value);
-        $this->assertSame('24.00', $order->total);
+        $this->assertSame('34.00', $order->total);
         $item = $order->items()->sole();
         $this->assertSame($this->variant->id, $item->product_variant_id);
         $this->assertSame('2.000', $item->quantity);

@@ -43,7 +43,7 @@ class OnlineConfiguredQrJourneyTest extends TestCase
 {
     public static function scenarios(): array
     {
-        return [['one', 'free', '40.00'], ['two_extra', 'paid', '72.00'], ['promo', 'free', '99.00'], ['promo_extra_drink', 'paid', '126.00'], ['tamper', 'free', '40.00'], ['promo_double', 'free', '203.00'], ['two_double_extra', 'free', '65.00'], ['recover', 'free', '40.00'], ['remove', 'free', '40.00'], ['topping', 'free', '45.00'], ['three', 'free', '65.00'], ['four', 'free', '70.00'], ['promo_fusion', 'free', '104.00'], ['two_extra', 'pickup', '60.00'], ['four', 'pickup', '70.00'], ['promo_extra_drink', 'pickup', '114.00'], ['tamper', 'pickup', '40.00'], ['one', 'pickup_gate', '40.00']];
+        return [['one', 'near', '50.00'], ['two_extra', 'paid', '74.00'], ['promo', 'near', '109.00'], ['promo_extra_drink', 'paid', '128.00'], ['tamper', 'near', '50.00'], ['promo_double', 'near', '213.00'], ['two_double_extra', 'near', '75.00'], ['recover', 'near', '50.00'], ['remove', 'near', '50.00'], ['topping', 'near', '55.00'], ['three', 'near', '75.00'], ['four', 'near', '80.00'], ['promo_fusion', 'near', '114.00'], ['two_extra', 'pickup', '60.00'], ['four', 'pickup', '70.00'], ['promo_extra_drink', 'pickup', '114.00'], ['tamper', 'pickup', '40.00'], ['one', 'pickup_gate', '40.00']];
     }
 
     #[DataProvider('scenarios')]
@@ -98,9 +98,10 @@ class OnlineConfiguredQrJourneyTest extends TestCase
             'baneco.enabled' => true, 'baneco.observations_enabled' => true,
             'storefront.delivery.branches' => [$company->id.':'.$branch->id => ['latitude' => 0, 'longitude' => 0, 'free_radius_m' => 800]],
             'storefront.delivery.routing.provider' => 'geoapify', 'storefront.delivery.routing.api_key' => 'ficticia']);
-        Http::fake(['https://api.geoapify.com/*' => Http::response(['features' => [['properties' => ['distance' => 2500]]]])]);
+        $routeMetres = $zone === 'near' ? 650 : 2500;
+        Http::fake(['https://api.geoapify.com/*' => Http::response(['features' => [['properties' => ['distance' => $routeMetres]]]])]);
         $pickup = str_starts_with($zone, 'pickup');
-        $latitude = $zone === 'free' ? 0.0 : 0.01;
+        $latitude = $zone === 'near' ? 0.0 : 0.01;
         $quote = $pickup ? null : $this->postJson(route('storefront.delivery.coverage'), ['latitude' => $latitude, 'longitude' => 0])->assertOk()->json();
         BankQrSetting::query()->create(['company_id' => $company->id, 'active_scope' => $company->id.':company',
             'credentials' => ['username' => 'fake', 'password' => 'fake', 'aes_key' => 'fake', 'account_credit' => 'fake']]);

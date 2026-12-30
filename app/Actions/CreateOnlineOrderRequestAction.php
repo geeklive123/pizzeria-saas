@@ -73,7 +73,7 @@ class CreateOnlineOrderRequestAction
             $delivery = ['delivery_address' => $data['address'], 'delivery_reference' => $data['reference'] ?? null,
                 'delivery_latitude' => $latitude, 'delivery_longitude' => $longitude, 'delivery_distance_m' => $result['distance_m'],
                 'delivery_origin_latitude' => $origin['latitude'], 'delivery_origin_longitude' => $origin['longitude'], 'delivery_radius_m' => $origin['free_radius_m'],
-                'delivery_coverage' => $result['coverage'], 'delivery_quote_status' => $result['coverage'] === 'free' ? 'not_required' : 'quoted',
+                'delivery_coverage' => 'paid', 'delivery_quote_status' => 'quoted',
                 'delivery_route_distance_m' => $result['route_distance_m'], 'delivery_amount' => $result['amount'],
                 'delivery_quote_provider' => $result['provider'], 'delivery_tariff_version' => $result['tariff_version'],
                 'delivery_quote_expires_at' => CarbonImmutable::createFromTimestampUTC($result['expires_at'])];

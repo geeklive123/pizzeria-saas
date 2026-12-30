@@ -34,7 +34,7 @@ class OnlineCommercialQrJourneyTest extends TestCase
 {
     public static function deliveries(): array
     {
-        return [['free', '24.00'], ['paid', '36.00']];
+        return [['near', '34.00'], ['paid', '38.00']];
     }
 
     #[DataProvider('deliveries')]
@@ -67,8 +67,9 @@ class OnlineCommercialQrJourneyTest extends TestCase
             'storefront.online_dynamic_qr_enabled' => true, 'baneco.enabled' => true, 'baneco.observations_enabled' => true,
             'storefront.delivery.branches' => [$company->id.':'.$branch->id => ['latitude' => 0, 'longitude' => 0, 'free_radius_m' => 800]],
             'storefront.delivery.routing.provider' => 'geoapify', 'storefront.delivery.routing.api_key' => 'ficticia']);
-        Http::fake(['https://api.geoapify.com/*' => Http::response(['features' => [['properties' => ['distance' => 2500]]]], 200)]);
-        $latitude = $coverage === 'free' ? 0.0 : 0.01;
+        $routeMetres = $coverage === 'near' ? 650 : 2500;
+        Http::fake(['https://api.geoapify.com/*' => Http::response(['features' => [['properties' => ['distance' => $routeMetres]]]], 200)]);
+        $latitude = $coverage === 'near' ? 0.0 : 0.01;
         $quote = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => $latitude, 'longitude' => 0])->assertOk()->json();
         BankQrSetting::query()->create(['company_id' => $company->id, 'active_scope' => $company->id.':company',
             'credentials' => ['username' => 'fake', 'password' => 'fake', 'aes_key' => 'fake', 'account_credit' => 'fake']]);

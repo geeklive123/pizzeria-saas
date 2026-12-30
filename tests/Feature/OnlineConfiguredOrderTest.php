@@ -45,7 +45,7 @@ class OnlineConfiguredOrderTest extends TestCase
 
     public static function fulfillmentModes(): array
     {
-        return [['pickup', '55.00', false], ['pickup', '70.00', true], ['free', '70.00', true], ['paid', '82.00', true]];
+        return [['pickup', '55.00', false], ['pickup', '70.00', true], ['near', '80.00', true], ['paid', '84.00', true]];
     }
 
     #[DataProvider('fulfillmentModes')]
@@ -99,8 +99,9 @@ class OnlineConfiguredOrderTest extends TestCase
                 ['variant_ulid' => $drinkVariant->ulid, 'quantity' => 1],
             ]];
         if ($mode !== 'pickup') {
-            Http::fake(['api.geoapify.com/*' => Http::response(['features' => [['properties' => ['distance' => 2500]]]])]);
-            $latitude = $mode === 'free' ? 0.0 : 0.01;
+            $routeMetres = $mode === 'near' ? 650 : 2500;
+            Http::fake(['api.geoapify.com/*' => Http::response(['features' => [['properties' => ['distance' => $routeMetres]]]])]);
+            $latitude = $mode === 'near' ? 0.0 : 0.01;
             $quote = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => $latitude, 'longitude' => 0])->assertOk()->json();
             $payload += ['address' => 'Calle ficticia', 'reference' => 'Puerta', 'latitude' => $latitude, 'longitude' => 0,
                 'location_confirmed' => true, 'quote_token' => $quote['token']];

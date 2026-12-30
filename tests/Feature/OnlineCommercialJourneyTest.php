@@ -60,7 +60,7 @@ class OnlineCommercialJourneyTest extends TestCase
 
     public static function journeys(): array
     {
-        return [['pickup', '54.00'], ['free', '54.00'], ['paid', '66.00']];
+        return [['pickup', '54.00'], ['near', '64.00'], ['paid', '68.00']];
     }
 
     #[DataProvider('journeys')]
@@ -98,13 +98,14 @@ class OnlineCommercialJourneyTest extends TestCase
             'storefront.online_dynamic_qr_enabled' => false, 'storefront.online_pos_conversion_enabled' => true,
             'storefront.delivery.branches' => [$company->id.':'.$branch->id => ['latitude' => 0, 'longitude' => 0, 'free_radius_m' => 800]],
             'storefront.delivery.routing.provider' => 'geoapify', 'storefront.delivery.routing.api_key' => 'ficticia']);
-        Http::fake(['*' => Http::response(['features' => [['properties' => ['distance' => 2500]]]], 200)]);
+        $routeMetres = $mode === 'near' ? 650 : 2500;
+        Http::fake(['*' => Http::response(['features' => [['properties' => ['distance' => $routeMetres]]]], 200)]);
         $payload = ['idempotency_key' => (string) Str::uuid(), 'customer_name' => 'Cliente ficticio', 'customer_phone' => '70000000',
             'fulfillment' => $mode === 'pickup' ? 'pickup' : 'delivery', 'items' => [
                 ['variant_ulid' => $variant->ulid, 'quantity' => 2], ['variant_ulid' => $pizzaVariant->ulid, 'quantity' => 1],
             ]];
         if ($mode !== 'pickup') {
-            $latitude = $mode === 'free' ? 0.0 : 0.01;
+            $latitude = $mode === 'near' ? 0.0 : 0.01;
             $quote = $this->postJson(route('storefront.delivery.coverage'), ['latitude' => $latitude, 'longitude' => 0])->assertOk()->json();
             $payload += ['address' => 'Calle ficticia', 'reference' => 'Puerta', 'latitude' => $latitude, 'longitude' => 0,
                 'location_confirmed' => true, 'quote_token' => $quote['token']];

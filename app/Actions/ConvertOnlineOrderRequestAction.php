@@ -63,14 +63,14 @@ class ConvertOnlineOrderRequestAction
             if ($request->delivery_coverage === 'paid' && $request->delivery_quote_status === 'quoted') {
                 if (($online && (! $request->delivery_quote_expires_at || $request->delivery_quote_expires_at->isPast()))
                     || $request->delivery_quote_provider !== 'geoapify'
-                    || $request->delivery_tariff_version !== 'delivery-2026-1'
+                    || $request->delivery_tariff_version !== DeliveryQuoteService::TARIFF_VERSION
                     || ! is_numeric($request->delivery_route_distance_m)
+                    || (float) $request->delivery_route_distance_m < 0
                     || DeliveryQuoteService::priceForRoute((float) $request->delivery_route_distance_m) !== $request->delivery_amount) {
                     throw new DomainException('La cotización histórica no es válida para la conversión.');
                 }
                 $deliveryAmount = $request->delivery_amount;
-            } elseif ($request->delivery_coverage !== 'free' || $request->delivery_quote_status !== 'not_required'
-                || ($request->delivery_amount !== null && ! BigDecimal::of($request->delivery_amount)->isZero())) {
+            } else {
                 throw new DomainException('El delivery necesita una cotización antes de poder confirmarse.');
             }
         } elseif ($request->delivery_amount !== null && ! BigDecimal::of($request->delivery_amount)->isZero()) {
