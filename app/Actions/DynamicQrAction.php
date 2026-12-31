@@ -372,6 +372,120 @@ class DynamicQrAction
         }
     }
 
+    /**
+     * Query live bank status when the caller already holds Cache::lock('baneco:intent:'.$intent->id).
+     */
+    public function verifyHoldingLock(DynamicQrIntent $intent): DynamicQrIntent
+    {
+        $intent->refresh();
+        if ($intent->status === DynamicQrStatus::Paid) {
+            $this->print($intent);
+
+            return $intent->refresh();
+        }
+        if ($intent->status === DynamicQrStatus::Creating) {
+            if ($intent->created_at->lt(now()->subMinutes(3))) {
+                $intent->update(['status' => DynamicQrStatus::GenerationUnknown, 'issue_code' => 'interrupted_generation']);
+                $this->alert($intent);
+            }
+            if (! $intent->bank_qr_id) {
+                return $intent->refresh();
+            }
+        }
+        if (! $intent->bank_qr_id) {
+            return $intent;
+        }
+
+        $intent->update(['last_checked_at' => now()]);
+        try {
+            $intent = $this->apply($intent, $this->queryStatus($intent));
+        } catch (BankQrException $exception) {
+            $intent->refresh();
+            if ($intent->status !== DynamicQrStatus::Paid || ! $intent->issue_code) {
+                $intent->update(['issue_code' => $exception->issue]);
+            }
+        } catch (Throwable) {
+            $intent->refresh();
+            if ($intent->status !== DynamicQrStatus::Paid || ! $intent->issue_code) {
+                $intent->update(['issue_code' => 'status_check_failed']);
+            }
+        }
+        $this->print($intent);
+
+        return $intent->refresh();
+    }
+
+    /**
+     * Consult live bank status first (settling if paid), request bank cancellation if unpaid,
+     * and independently re-verify statusQR = 9 while caller holds Cache::lock('baneco:intent:'.$intent->id).
+     */
+    public function verifyAndCancelHoldingLock(DynamicQrIntent $intent, ?\Closure $assertLockValid = null): DynamicQrIntent
+    {
+        $intent->refresh();
+        if ($intent->status === DynamicQrStatus::Paid) {
+            $this->print($intent);
+
+            return $intent->refresh();
+        }
+        if ($intent->status === DynamicQrStatus::Creating) {
+            if ($intent->created_at->lt(now()->subMinutes(3))) {
+                $intent->update(['status' => DynamicQrStatus::GenerationUnknown, 'issue_code' => 'interrupted_generation']);
+                $this->alert($intent);
+            }
+
+            return $intent->refresh();
+        }
+        if (! $intent->bank_qr_id) {
+            return $intent;
+        }
+
+        if ($assertLockValid !== null) {
+            $assertLockValid();
+        }
+        $intent->update(['last_checked_at' => now()]);
+        try {
+            $initialStatus = $this->queryStatus($intent);
+            if ($assertLockValid !== null) {
+                $assertLockValid();
+            }
+            $intent = $this->apply($intent, $initialStatus);
+            if (! in_array($intent->status, [
+                DynamicQrStatus::Paid,
+                DynamicQrStatus::Cancelled,
+                DynamicQrStatus::ReconciliationRequired,
+                DynamicQrStatus::GenerationUnknown,
+            ], true)) {
+                if ($assertLockValid !== null) {
+                    $assertLockValid();
+                }
+                $this->gateway->cancel($intent);
+                $postCancelStatus = $this->queryStatus($intent);
+                if ($assertLockValid !== null) {
+                    $assertLockValid();
+                }
+                $intent = $this->apply($intent, $postCancelStatus);
+                if (! in_array($intent->status, [DynamicQrStatus::Paid, DynamicQrStatus::Cancelled], true)) {
+                    $intent->update(['issue_code' => 'cancellation_unconfirmed']);
+                }
+            }
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (BankQrException $exception) {
+            $intent->refresh();
+            if ($intent->status !== DynamicQrStatus::Paid || ! $intent->issue_code) {
+                $intent->update(['issue_code' => $exception->issue]);
+            }
+        } catch (Throwable) {
+            $intent->refresh();
+            if ($intent->status !== DynamicQrStatus::Paid || ! $intent->issue_code) {
+                $intent->update(['issue_code' => 'status_check_failed']);
+            }
+        }
+        $this->print($intent);
+
+        return $intent->refresh();
+    }
+
     /** Record a status already queried by an administrator for a paid online intent. */
     public function observePaidOnline(DynamicQrIntent $intent, array $data): void
     {

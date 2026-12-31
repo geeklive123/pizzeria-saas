@@ -57,16 +57,43 @@ class CashController extends Controller
         $bankQrAlerts = DynamicQrIntent::query()->forCompany($this->company())->where('branch_id', $this->branch()->id)
             ->whereIn('status', [DynamicQrStatus::GenerationUnknown, DynamicQrStatus::ReconciliationRequired])
             ->with('order')->orderBy('created_at')->limit(50)->get();
-        $onlineQrPending = $session && DynamicQrIntent::query()->forCompany($this->company())->where('branch_id', $this->branch()->id)
-            ->where('cash_session_id', $session->id)
-            ->where(fn ($query) => $query->whereNotNull('active_order_id')->orWhere('status', DynamicQrStatus::ReconciliationRequired))
-            ->whereExists(fn ($query) => $query->selectRaw('1')->from('online_order_requests')
-                ->whereColumn('online_order_requests.pos_order_id', 'dynamic_qr_intents.order_id')
-                ->whereColumn('online_order_requests.company_id', 'dynamic_qr_intents.company_id')
-                ->whereColumn('online_order_requests.branch_id', 'dynamic_qr_intents.branch_id')
-                ->where('online_order_requests.fulfillment', 'delivery'))->exists();
+        $blockingOnlineQrs = $session
+            ? DynamicQrIntent::query()
+                ->select([
+                    'dynamic_qr_intents.id',
+                    'dynamic_qr_intents.ulid',
+                    'dynamic_qr_intents.amount',
+                    'dynamic_qr_intents.status',
+                    'dynamic_qr_intents.issue_code',
+                    'dynamic_qr_intents.created_at',
+                    'online_order_requests.id as online_order_request_id',
+                    'online_order_requests.customer_name',
+                    'online_order_requests.fulfillment',
+                ])
+                ->join('online_order_requests', function ($join): void {
+                    $join->on('online_order_requests.pos_order_id', '=', 'dynamic_qr_intents.order_id')
+                        ->on('online_order_requests.company_id', '=', 'dynamic_qr_intents.company_id')
+                        ->on('online_order_requests.branch_id', '=', 'dynamic_qr_intents.branch_id');
+                })
+                ->where('dynamic_qr_intents.company_id', $this->company()->id)
+                ->where('dynamic_qr_intents.branch_id', $this->branch()->id)
+                ->where('dynamic_qr_intents.cash_session_id', $session->id)
+                ->where(fn ($query) => $query->whereNotNull('dynamic_qr_intents.active_order_id')
+                    ->orWhereIn('dynamic_qr_intents.status', [
+                        DynamicQrStatus::GenerationUnknown->value,
+                        DynamicQrStatus::ReconciliationRequired->value,
+                    ])
+                    ->orWhere(function ($incomplete): void {
+                        $incomplete->where('dynamic_qr_intents.status', DynamicQrStatus::Cancelled->value)
+                            ->whereNull('dynamic_qr_intents.payment_id')
+                            ->whereIn('online_order_requests.status', ['payment_preparation', 'preparation_invalidated']);
+                    }))
+                ->orderBy('dynamic_qr_intents.created_at')
+                ->get()
+            : collect();
+        $onlineQrPending = $blockingOnlineQrs->isNotEmpty();
 
-        return view('cash.index', compact('registers', 'activeSessions', 'session', 'summary', 'movementBalances', 'formatter', 'cashRegisterClass', 'withdrawalIdempotencyKeys', 'canCreateExpense', 'bankQrAlerts', 'onlineQrPending'));
+        return view('cash.index', compact('registers', 'activeSessions', 'session', 'summary', 'movementBalances', 'formatter', 'cashRegisterClass', 'withdrawalIdempotencyKeys', 'canCreateExpense', 'bankQrAlerts', 'onlineQrPending', 'blockingOnlineQrs'));
     }
 
     public function openForm(): View

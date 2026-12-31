@@ -16,6 +16,7 @@ use App\Models\OrderDeliveryCharge;
 use App\Models\OrderItem;
 use App\Models\User;
 use App\Services\CompanyAccessService;
+use App\Services\OnlineOrderLifecycleGuard;
 use App\Services\OrderTotalsService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +87,7 @@ class CancelOrderAction
             $order->kitchenDispatches()
                 ->whereIn('status', [KitchenDispatchStatus::AwaitingPayment->value, KitchenDispatchStatus::Released->value])
                 ->update(['status' => KitchenDispatchStatus::Cancelled->value]);
+            app(OnlineOrderLifecycleGuard::class)->invalidateUnprintedOrderAttempts($order, 'Invalidada por anulación del pedido.');
             $order->forceFill([
                 'status' => OrderStatus::Cancelled,
                 'active_restaurant_table_id' => null,

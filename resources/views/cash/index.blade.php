@@ -4,8 +4,29 @@
 @section('content')
 @if($onlineQrPending)
 <section class="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4" role="alert">
-    <h2 class="font-bold">Hay QR de delivery online pendientes</h2>
-    <p class="mt-1 text-sm">Resuelve los QR activos o pendientes de conciliación antes de cerrar la caja.</p>
+    <h2 class="font-bold text-amber-950">{{ isset($blockingOnlineQrs) && $blockingOnlineQrs->contains('fulfillment', 'delivery') ? 'Hay QR de delivery online pendientes' : 'Hay pedidos online con QR pendiente o en revisión en tu turno' }}</h2>
+    <p class="mt-1 text-sm text-amber-900">Verifica con Banco Económico o cancela de forma segura los pedidos online abandonados antes de cerrar la caja.</p>
+    @if(isset($blockingOnlineQrs) && $blockingOnlineQrs->isNotEmpty())
+        <ul class="mt-3 space-y-2 text-sm">
+            @foreach($blockingOnlineQrs as $blockingQr)
+                <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2">
+                    <span>
+                        <strong>WEB-{{ str_pad((string) $blockingQr->online_order_request_id, 6, '0', STR_PAD_LEFT) }}</strong>
+                        · {{ $blockingQr->customer_name }}
+                        · {{ $blockingQr->fulfillment === 'delivery' ? 'Delivery' : 'Recojo en tienda' }}
+                        · Bs {{ $blockingQr->amount }}
+                        · Estado QR: <strong>{{ $blockingQr->status->value }}</strong>
+                        @if($blockingQr->issue_code)
+                            ({{ $blockingQr->issue_code }})
+                        @endif
+                    </span>
+                    <a class="btn-secondary text-xs" href="{{ route('online-orders.show', $blockingQr->online_order_request_id) }}">
+                        Verificar / Cancelar pedido →
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    @endif
 </section>
 @endif
 @if($bankQrAlerts->isNotEmpty())

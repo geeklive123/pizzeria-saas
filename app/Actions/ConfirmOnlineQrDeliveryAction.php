@@ -12,6 +12,7 @@ use App\Models\OnlineOrderRequest;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
+use App\Services\AuditedOnlineDeliveryContext;
 use App\Services\OnlineOrderReservationVerifier;
 use Brick\Math\BigDecimal;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -75,9 +76,6 @@ class ConfirmOnlineQrDeliveryAction
                 if ($intent->status !== DynamicQrStatus::ReconciliationRequired || $intent->bank_status !== '1' || $intent->payment_id !== null) {
                     $this->reject('El estado bancario cambió y requiere una nueva revisión.');
                 }
-                if ($intent->status !== DynamicQrStatus::ReconciliationRequired || $intent->bank_status !== '1' || $intent->payment_id !== null) {
-                    $this->reject('El estado bancario cambió y requiere una nueva revisión.');
-                }
                 $disposition = DB::table('online_qr_dispositions')->where('online_qr_operation_id', $operation->id)
                     ->where('company_id', $request->company_id)->where('branch_id', $request->branch_id)
                     ->where('order_id', $order->id)->where('dynamic_qr_intent_id', $intent->id)->lockForUpdate()->first();
@@ -107,11 +105,12 @@ class ConfirmOnlineQrDeliveryAction
                     ->whereIn('reference_id', $items->pluck('id'))->where('type', 'order_consumption')->exists()) {
                     $this->reject('La orden ya tiene efectos operativos que requieren revisión.');
                 }
+                $auditedDelivery = AuditedOnlineDeliveryContext::fromVerifiedDisposition($request, $order, $intent, $actor);
                 $before = $order->reservations()->orderBy('id')->get()->map(fn ($r) => [
                     'id' => $r->id, 'item' => $r->inventory_item_id, 'quantity' => $r->quantity,
                 ])->all();
                 foreach ($items as $item) {
-                    $this->consume->execute($item, $actor);
+                    $this->consume->execute($item, $actor, auditedDelivery: $auditedDelivery);
                 }
                 DB::table('online_qr_inventory_outcomes')->insert([
                     'online_qr_disposition_id' => $disposition->id, 'resolved_by' => $actor->id,

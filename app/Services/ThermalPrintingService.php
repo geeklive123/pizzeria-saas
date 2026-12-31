@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\InternalConsumptionStatus;
 use App\Enums\KitchenDispatchStatus;
+use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PrintAttemptStatus;
 use App\Enums\PrinterPurpose;
@@ -34,10 +35,16 @@ class ThermalPrintingService
 
     public function kitchen(KitchenDispatch $dispatch, User $user, bool $reprint): PrintAttempt
     {
+        $dispatch->loadMissing('order');
+        if ($dispatch->status === KitchenDispatchStatus::Cancelled || $dispatch->order->status === OrderStatus::Cancelled) {
+            throw new DomainException('No se puede imprimir una comanda anulada.');
+        }
+        if (app(OnlineOrderLifecycleGuard::class)->isUnpaidOnlineQrOrder($dispatch->order)) {
+            throw new DomainException('La comanda de un pedido online requiere el pago bancario confirmado.');
+        }
         if ($dispatch->status === KitchenDispatchStatus::AwaitingPayment && $dispatch->order->type === OrderType::Takeaway && $dispatch->released_at === null) {
             throw new DomainException('La comanda requiere el pago previo de la tanda.');
         }
-        $dispatch->loadMissing('order');
         $setting = $this->setting($dispatch->company_id, $dispatch->branch_id, PrinterPurpose::Kitchen);
 
         return $this->enqueue(
@@ -53,6 +60,12 @@ class ThermalPrintingService
 
     public function kitchenOrder(Order $order, User $user): PrintAttempt
     {
+        if ($order->status === OrderStatus::Cancelled) {
+            throw new DomainException('No se puede imprimir una comanda de un pedido anulado.');
+        }
+        if (app(OnlineOrderLifecycleGuard::class)->isUnpaidOnlineQrOrder($order)) {
+            throw new DomainException('La comanda de un pedido online requiere el pago bancario confirmado.');
+        }
         $setting = $this->setting($order->company_id, $order->branch_id, PrinterPurpose::Kitchen);
 
         return $this->enqueue(
@@ -70,7 +83,11 @@ class ThermalPrintingService
     /** Refresh only jobs that have not been claimed; an in-flight print cannot be recalled. */
     public function refreshQueuedTakeawayKitchenDocuments(KitchenDispatch $dispatch): void
     {
+        $dispatch->loadMissing('order');
         if ($dispatch->order->type !== OrderType::Takeaway || $dispatch->released_at === null) {
+            return;
+        }
+        if ($dispatch->status === KitchenDispatchStatus::Cancelled || $dispatch->order->status === OrderStatus::Cancelled) {
             return;
         }
 
@@ -87,6 +104,12 @@ class ThermalPrintingService
 
     public function ticket(Order $order, User $user, bool $reprint): PrintAttempt
     {
+        if ($order->status === OrderStatus::Cancelled) {
+            throw new DomainException('No se puede imprimir el ticket de un pedido anulado.');
+        }
+        if (app(OnlineOrderLifecycleGuard::class)->isUnpaidOnlineQrOrder($order)) {
+            throw new DomainException('El ticket de un pedido online requiere el pago bancario confirmado.');
+        }
         $setting = $this->setting($order->company_id, $order->branch_id, PrinterPurpose::CustomerTicket);
 
         return $this->enqueue(
@@ -117,6 +140,13 @@ class ThermalPrintingService
 
     public function dispatchTicket(KitchenDispatch $dispatch, User $user, bool $reprint): PrintAttempt
     {
+        $dispatch->loadMissing('order');
+        if ($dispatch->status === KitchenDispatchStatus::Cancelled || $dispatch->order->status === OrderStatus::Cancelled) {
+            throw new DomainException('No se puede imprimir el ticket de una tanda anulada.');
+        }
+        if (app(OnlineOrderLifecycleGuard::class)->isUnpaidOnlineQrOrder($dispatch->order)) {
+            throw new DomainException('El ticket de un pedido online requiere el pago bancario confirmado.');
+        }
         $setting = $this->setting($dispatch->company_id, $dispatch->branch_id, PrinterPurpose::CustomerTicket);
 
         return $this->enqueue(

@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\CashClosingBalanceStatus;
 use App\Enums\CashSessionStatus;
 use App\Enums\DynamicQrStatus;
+use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Models\CashSession;
 use App\Models\DynamicQrIntent;
@@ -16,6 +17,7 @@ use Brick\Math\RoundingMode;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class CloseCashSessionAction
 {
@@ -39,7 +41,28 @@ class CloseCashSessionAction
                 return $session;
             }
             if (DynamicQrIntent::query()->where('cash_session_id', $session->id)
-                ->where(fn ($query) => $query->whereNotNull('active_order_id')->orWhere('status', DynamicQrStatus::ReconciliationRequired))->exists()) {
+                ->where(function ($query): void {
+                    $query->whereNotNull('active_order_id')
+                        ->orWhere('status', DynamicQrStatus::ReconciliationRequired)
+                        ->orWhere(function ($incompleteOnline): void {
+                            if (! Schema::hasTable('online_qr_operations') || ! Schema::hasColumn('online_qr_operations', 'dynamic_qr_intent_id')) {
+                                $incompleteOnline->whereRaw('1 = 0');
+
+                                return;
+                            }
+                            $incompleteOnline->where('status', DynamicQrStatus::Cancelled->value)
+                                ->whereNull('payment_id')
+                                ->whereExists(function ($op): void {
+                                    $op->selectRaw('1')
+                                        ->from('online_qr_operations')
+                                        ->join('orders', 'orders.id', '=', 'online_qr_operations.pos_order_id')
+                                        ->join('online_order_requests', 'online_order_requests.id', '=', 'online_qr_operations.online_order_request_id')
+                                        ->whereColumn('online_qr_operations.dynamic_qr_intent_id', 'dynamic_qr_intents.id')
+                                        ->whereIn('orders.status', [OrderStatus::Open->value, OrderStatus::ReadyForPayment->value])
+                                        ->whereIn('online_order_requests.status', ['payment_preparation', 'preparation_invalidated']);
+                                });
+                        });
+                })->exists()) {
                 throw new DomainException('Hay QR bancarios activos o pendientes de conciliación. Resuélvelos antes de cerrar caja.');
             }
             $summary = $this->summary->calculate($session);

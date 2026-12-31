@@ -90,6 +90,19 @@
         @endcan
     </div>
 @endif
+@php($isUnpaidOnlineQrOrder = $isUnpaidOnlineQrOrder ?? false)
+@php($linkedOnlineRequestId = $linkedOnlineRequestId ?? null)
+@if($isUnpaidOnlineQrOrder)
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" role="alert">
+        <div>
+            <strong class="block font-bold">Pedido de tienda online pendiente de pago QR</strong>
+            <span>Este pedido no puede enviarse a cocina ni modificarse desde el POS hasta que Banco Económico confirme el pago.</span>
+        </div>
+        @if($linkedOnlineRequestId)
+            <a class="btn-secondary" href="{{ route('online-orders.show', $linkedOnlineRequestId) }}">Gestionar en Pedidos Online →</a>
+        @endif
+    </div>
+@endif
 @php($hasDraft = $order->items->contains('status', \App\Enums\OrderItemStatus::Draft))
 @php($isPerBatch = $order->charge_mode === \App\Enums\TableChargeMode::PerBatch)
 @php($isAtEndCheckout = ! $isPerBatch && $order->type === \App\Enums\OrderType::DineIn && $order->status === \App\Enums\OrderStatus::ReadyForPayment)
@@ -133,7 +146,7 @@
                     HISTORIAL
                 </button>
         @can('update', $order)
-            @if ($order->status === \App\Enums\OrderStatus::Open && $hasDraft && ! $pendingDispatch && ! $isPerBatch)
+            @if (! $isUnpaidOnlineQrOrder && $order->status === \App\Enums\OrderStatus::Open && $hasDraft && ! $pendingDispatch && ! $isPerBatch)
                 <form method='POST' action='{{ route('orders.dispatch', $order->ulid) }}'>@csrf
                     @can(\App\Enums\Permission::ApplyOrderDiscounts->value)
                         @if (($isPerBatch || $order->type === \App\Enums\OrderType::Takeaway) && $draftFinancial['eligible'])
@@ -158,7 +171,7 @@
             @endif
         @endcan
         @can('create', \App\Models\Payment::class)
-            @if($order->status === \App\Enums\OrderStatus::ReadyForPayment && ($isPerBatch || $order->type !== \App\Enums\OrderType::DineIn))<a class='btn-primary' href='{{ route('orders.checkout', $order->ulid) }}'>Continuar cobro</a>@endif
+            @if(! $isUnpaidOnlineQrOrder && $order->status === \App\Enums\OrderStatus::ReadyForPayment && ($isPerBatch || $order->type !== \App\Enums\OrderType::DineIn))<a class='btn-primary' href='{{ route('orders.checkout', $order->ulid) }}'>Continuar cobro</a>@endif
         @endcan
         @if(false)
         @can('update', $order)
@@ -204,7 +217,7 @@
 
 <div class="grid min-w-0 items-start gap-6 min-[1180px]:grid-cols-[minmax(0,2.15fr)_minmax(20rem,1fr)]">
     <section class="min-w-0">
-        @if ($order->status === \App\Enums\OrderStatus::Open)
+        @if (! $isUnpaidOnlineQrOrder && $order->status === \App\Enums\OrderStatus::Open)
             @php($productImages = app(\App\Support\ProductImageVariants::class))
             <div class="pos-notice"><span aria-hidden="true" class="text-2xl">♧</span><div><strong>Catálogo de productos</strong><p>Elige una pizza y personaliza su tamaño y sabores.</p></div></div>
             <div class="card pos-catalog-toolbar mb-4 p-4">

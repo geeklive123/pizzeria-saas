@@ -9,6 +9,7 @@ return [
     'online_dynamic_qr_enabled' => env('STOREFRONT_ONLINE_DYNAMIC_QR_ENABLED', false),
     'online_real_bank_enabled' => env('STOREFRONT_ONLINE_REAL_BANK_ENABLED', false),
     'delivery_payment_preparation_minutes' => 15,
+    'online_qr_abandonment_minutes' => (int) env('STOREFRONT_ONLINE_QR_ABANDONMENT_MINUTES', 30),
     'delivery' => [
         'routing' => [
             'provider' => env('DELIVERY_ROUTING_PROVIDER', 'geoapify'),

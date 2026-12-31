@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CancelUnpaidOnlineOrderAction;
 use App\Actions\ConfirmOnlineQrDeliveryAction;
 use App\Actions\ConvertOnlineOrderRequestAction;
 use App\Actions\ResolveOnlineQrDispositionAction;
@@ -11,6 +12,7 @@ use App\Enums\DynamicQrGenerationPhase;
 use App\Enums\MembershipRole;
 use App\Models\CashSession;
 use App\Models\DynamicQrIntent;
+use App\Models\OnlineOrderCancellationAudit;
 use App\Models\OnlineOrderRequest;
 use App\Models\Membership;
 use App\Models\Order;
@@ -107,8 +109,32 @@ class OnlineOrderRequestController extends Controller
             $inventoryOutcome->actor = User::find($inventoryOutcome->resolved_by);
         }
         $reservations = $canResolve && $order->posOrder ? $order->posOrder->reservations()->with('inventoryItem')->get() : collect();
+        $cancellationAudit = Schema::hasTable('online_order_cancellation_audits')
+            ? OnlineOrderCancellationAudit::query()
+                ->where('company_id', $order->company_id)
+                ->where('branch_id', $order->branch_id)
+                ->where('online_order_request_id', $order->id)
+                ->with('cancelledBy:id,name')
+                ->first()
+            : null;
+        $cancellationAuditView = null;
+        if ($cancellationAudit) {
+            $cancellationAuditView = (object) [
+                'ulid' => $cancellationAudit->ulid,
+                'actor_name' => $cancellationAudit->cancelledBy?->name ?? 'Usuario #'.$cancellationAudit->cancelled_by,
+                'actor_role' => $cancellationAudit->actor_role,
+                'had_operational_effects' => $cancellationAudit->had_operational_effects,
+                'bank_qr_id' => $cancellationAudit->bank_qr_id,
+                'bank_status' => $cancellationAudit->bank_status,
+                'bank_checked_at' => $cancellationAudit->bank_checked_at,
+                'reason' => Crypt::decryptString($cancellationAudit->reason),
+                'inventory' => json_decode(Crypt::decryptString($cancellationAudit->inventory_snapshot), true, flags: JSON_THROW_ON_ERROR),
+                'cancelled_at' => $cancellationAudit->cancelled_at,
+            ];
+        }
+        $cancellationEligibility = app(CancelUnpaidOnlineOrderAction::class)->eligibility($order, request()->user());
 
-        return view('online-orders.show', ['canResolve' => $canResolve, 'legacyClassifications' => $legacyClassifications, 'unissuedResolution' => $unissuedResolution, 'resolution' => $resolution, 'disposition' => $disposition, 'inventoryOutcome' => $inventoryOutcome, 'inventoryOutcomeAvailable' => Schema::hasTable('online_qr_inventory_outcomes'), 'dispositionsAvailable' => $dispositionsAvailable, 'reservations' => $reservations, 'order' => $order, 'bankIntent' => $bankIntent, 'whatsapp' => 'https://wa.me/'.$phone.'?text='.rawurlencode($message)]);
+        return view('online-orders.show', ['canResolve' => $canResolve, 'legacyClassifications' => $legacyClassifications, 'unissuedResolution' => $unissuedResolution, 'resolution' => $resolution, 'disposition' => $disposition, 'inventoryOutcome' => $inventoryOutcome, 'inventoryOutcomeAvailable' => Schema::hasTable('online_qr_inventory_outcomes'), 'dispositionsAvailable' => $dispositionsAvailable, 'reservations' => $reservations, 'order' => $order, 'bankIntent' => $bankIntent, 'whatsapp' => 'https://wa.me/'.$phone.'?text='.rawurlencode($message), 'cancellationAudit' => $cancellationAuditView, 'cancellationEligibility' => $cancellationEligibility]);
     }
 
     public function confirmQrDelivery(Request $request, string $id, ConfirmOnlineQrDeliveryAction $action): RedirectResponse
@@ -120,6 +146,29 @@ class OnlineOrderRequestController extends Controller
         $action->execute($online, $request->user(), $request->only(['action_date', 'reason', 'evidence', 'confirmed']));
 
         return redirect()->route('online-orders.show', $id)->with('online_order_notice', 'Entrega documentada e inventario dispuesto. No se creó un pago POS.');
+    }
+
+    public function verifyBankQr(Request $request, string $id, CancelUnpaidOnlineOrderAction $action): RedirectResponse
+    {
+        $online = $this->order($id);
+        Gate::authorize('view', $online);
+        $result = $action->verifyOnly($online, $request->user());
+
+        return redirect()->route('online-orders.show', $id)->with('online_order_notice', $result['message']);
+    }
+
+    public function cancelUnpaid(Request $request, string $id, CancelUnpaidOnlineOrderAction $action): RedirectResponse
+    {
+        $online = $this->order($id);
+        Gate::authorize('view', $online);
+        $result = $action->execute($online, $request->user(), $request->only([
+            'reason',
+            'confirmed',
+            'physical_preparation',
+            'physical_preparation_confirmed',
+        ]));
+
+        return redirect()->route('online-orders.show', $id)->with('online_order_notice', $result['message']);
     }
 
     public function resolveQrDisposition(Request $request, string $id, ResolveOnlineQrDispositionAction $action): RedirectResponse

@@ -11,11 +11,17 @@ final class SimulatedOnlineBank
 {
     public int $generations = 0;
 
+    public int $cancellations = 0;
+
     public bool $timeout = false;
 
     public bool $authFail = false;
 
     public bool $statusFail = false;
+
+    public bool $cancelFail = false;
+
+    public bool $cancelUnconfirmed = false;
 
     public bool $invalidImage = false;
 
@@ -59,6 +65,17 @@ final class SimulatedOnlineBank
                 }
 
                 return Http::response(['responseCode' => 0, 'qrId' => 'bank-fake-'.$this->generations, 'qrImage' => $this->invalidImage ? 'invalid-image' : 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=']);
+            }
+            if (str_contains($request->url(), 'cancelQR')) {
+                $this->cancellations++;
+                if ($this->cancelFail) {
+                    return Http::failedConnection();
+                }
+                if (! $this->cancelUnconfirmed && ! $this->paidQr) {
+                    $this->bankCancelled = true;
+                }
+
+                return Http::response(['responseCode' => 0, 'message' => '']);
             }
             if (str_contains($request->url(), 'statusQR')) {
                 if ($this->statusFail) {

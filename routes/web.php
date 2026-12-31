@@ -135,6 +135,8 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/online-orders/{id}/qr-disposition', [OnlineOrderRequestController::class, 'resolveQrDisposition'])->whereNumber('id')->name('online-orders.qr-disposition');
             Route::post('/online-orders/{id}/qr-delivery', [OnlineOrderRequestController::class, 'confirmQrDelivery'])->whereNumber('id')->name('online-orders.qr-delivery');
             Route::post('/online-orders/{id}/closed-payment-resolution', [OnlineOrderRequestController::class, 'resolveClosedPayment'])->whereNumber('id')->name('online-orders.closed-payment-resolution');
+            Route::post('/online-orders/{id}/verify-bank-qr', [OnlineOrderRequestController::class, 'verifyBankQr'])->whereNumber('id')->middleware('throttle:15,1')->name('online-orders.verify-bank-qr');
+            Route::post('/online-orders/{id}/cancel-unpaid', [OnlineOrderRequestController::class, 'cancelUnpaid'])->whereNumber('id')->middleware('throttle:10,1')->name('online-orders.cancel-unpaid');
             Route::get('/menu-availability', [MenuAvailabilityController::class, 'index'])->name('menu-availability.index');
             Route::get('/orders/takeaway/create', [OrderController::class, 'createTakeaway'])->name('orders.takeaway.create');
             Route::post('/orders/takeaway', [OrderController::class, 'storeTakeaway'])->name('orders.takeaway.store');

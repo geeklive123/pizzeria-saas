@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\CompanyAccessService;
 use App\Services\FinancialPaymentCoordinator;
 use App\Services\OnlineOrderActionContext;
+use App\Services\OnlineOrderLifecycleGuard;
 use App\Services\OrderFinancialVersion;
 use App\Services\OrderPaymentService;
 use Brick\Math\BigDecimal;
@@ -67,6 +68,10 @@ class RegisterPaymentAction
             return $this->validateDuplicate($existing, $order, $method, $amount, $dispatch);
         }
 
+        if ($online === null) {
+            app(OnlineOrderLifecycleGuard::class)->assertPosPaymentMutationAllowed($order);
+        }
+
         if (DB::transactionLevel() === 0 && $bankIntent === null && $method === PaymentMethod::Cash) {
             return $this->financialAttempts->execute($order, $session, $user, $idempotencyKey, $method->value, (string) $amount, $receivedAmount, $dispatch,
                 fn (int $revision) => $this->execute($order, $session, $method, $amount, $user, $idempotencyKey, $receivedAmount, $reference, $dispatch, attemptRevision: $revision));
@@ -86,6 +91,7 @@ class RegisterPaymentAction
                         throw new DomainException('El checkout tiene un QR anterior que requiere revision bancaria.');
                     }
                 }
+                app(OnlineOrderLifecycleGuard::class)->assertPosPaymentMutationAllowed($order, $online);
                 if ($method === PaymentMethod::Qr && $bankIntent === null) {
                     throw new DomainException('El QR bancario solo se registra después de consultar al banco.');
                 }

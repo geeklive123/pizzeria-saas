@@ -796,6 +796,144 @@
                 </details>
             @endif
 
+            {{-- 3.B Verificación bancaria activa y cancelación segura de pedido online impago --}}
+            @php
+                $cancellationAudit = $cancellationAudit ?? null;
+                $cancellationEligibility = $cancellationEligibility ?? [
+                    'can_verify' => false,
+                    'can_cancel' => false,
+                    'requires_admin' => false,
+                    'blocking_reason' => null,
+                    'has_operational_effects' => false,
+                    'has_consumed_inventory' => false,
+                    'in_flight_or_printed_kitchen' => 0,
+                ];
+            @endphp
+            @if($cancellationAudit || $cancellationEligibility['can_verify'] || $cancellationEligibility['can_cancel'] || $cancellationEligibility['blocking_reason'])
+                <section class="oo-card" aria-labelledby="oo-unpaid-cancel-heading">
+                    <div class="oo-card-head">
+                        <h2 id="oo-unpaid-cancel-heading" class="oo-card-heading">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            </svg>
+                            <span>Gestión bancaria de pedido online impago</span>
+                        </h2>
+                    </div>
+
+                    <div class="oo-card-body space-y-3 text-sm text-stone-700">
+                        @if($cancellationAudit)
+                            @php
+                                $invAudit = $cancellationAudit->inventory ?? [];
+                                $invDisposition = $invAudit['inventory_disposition'] ?? 'released_unconsumed';
+                            @endphp
+                            <div class="rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-xs space-y-2" role="status">
+                                <p class="font-bold text-stone-900">
+                                    Pedido cancelado con auditoría #{{ $cancellationAudit->ulid }}
+                                </p>
+                                <p>
+                                    Responsable: <strong>{{ $cancellationAudit->actor_name }}</strong> ({{ strtoupper($cancellationAudit->actor_role) }})
+                                    · Fecha: {{ \App\Support\UiFormatter::date($cancellationAudit->cancelled_at, true) }}
+                                </p>
+                                <p>
+                                    Estado bancario verificado: <strong>{{ $cancellationAudit->bank_status ?? 'Sin emisión bancaria' }}</strong>
+                                    @if($cancellationAudit->bank_qr_id)
+                                        · QR {{ $cancellationAudit->bank_qr_id }}
+                                    @endif
+                                    · Reservas liberadas: <strong>{{ $invAudit['released_reservations_count'] ?? 0 }}</strong>
+                                </p>
+                                @if($invDisposition === 'reversed_not_prepared')
+                                    <p class="font-semibold text-emerald-800">
+                                        Inventario: No preparado físicamente · Movimientos revertidos a stock: <strong>{{ count($invAudit['reversed_movements'] ?? []) }}</strong>
+                                    </p>
+                                @elseif($invDisposition === 'retained_prepared_loss')
+                                    <p class="font-semibold text-amber-900">
+                                        Inventario: Preparado físicamente (merma operativa sin venta) · Insumos NO devueltos al inventario ({{ count($invAudit['retained_consumed_movements'] ?? []) }} movimiento(s), costo registrado Bs {{ $invAudit['retained_consumed_total_cost'] ?? '0.000000' }})
+                                    </p>
+                                @endif
+                                @if(($invAudit['in_flight_claimed_print_attempts'] ?? 0) > 0 || ($invAudit['already_printed_attempts'] ?? 0) > 0)
+                                    <p class="text-amber-900">
+                                        Impresión al cancelar: {{ $invAudit['invalidated_print_attempts'] ?? 0 }} en cola invalidado(s), {{ $invAudit['in_flight_claimed_print_attempts'] ?? 0 }} reclamado(s) en tránsito, {{ $invAudit['already_printed_attempts'] ?? 0 }} ya impreso(s).
+                                    </p>
+                                @endif
+                                <p>Motivo: {{ $cancellationAudit->reason }}</p>
+                            </div>
+                        @else
+                            @if($cancellationEligibility['can_verify'])
+                                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3">
+                                    <p class="text-xs text-stone-600">
+                                        Consulta directamente a Banco Económico para confirmar si el cliente ya pagó este QR antes de tomar cualquier acción.
+                                    </p>
+                                    <form method="POST" action="{{ route('online-orders.verify-bank-qr', $order->id) }}">
+                                        @csrf
+                                        <button type="submit" class="oo-btn oo-btn-outline-crimson">
+                                            <span>Verificar pago en Banco Económico</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            @endif
+
+                            @if($cancellationEligibility['can_cancel'])
+                                <div class="rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-3">
+                                    <p class="text-xs font-medium text-amber-950">
+                                        Al cancelar, el sistema consultará primero a Banco Económico: si el QR ya fue pagado, el pago se confirmará normalmente y no se cancelará. Solo si el banco confirma la anulación del QR (estado 9), se cerrará el pedido impago y se desbloqueará el cierre de caja.
+                                    </p>
+                                    @if(($cancellationEligibility['in_flight_or_printed_kitchen'] ?? 0) > 0)
+                                        <p class="rounded-lg border border-amber-300 bg-white p-2 text-xs font-semibold text-amber-950">
+                                            Aviso de impresión física: este pedido registra {{ $cancellationEligibility['in_flight_or_printed_kitchen'] }} comanda(s) ya reclamada(s) por el agente o impresa(s) en papel. Un trabajo enviado físicamente a la impresora no puede recuperarse automáticamente; confirma en cocina el descarte del ticket.
+                                        </p>
+                                    @endif
+                                    <form method="POST" action="{{ route('online-orders.cancel-unpaid', $order->id) }}" class="space-y-3" onsubmit="return confirm('¿Consultar a Banco Económico, anular el QR si continúa impago y cerrar este pedido online?')">
+                                        @csrf
+                                        @if($cancellationEligibility['has_operational_effects'])
+                                            <div class="rounded-lg border border-red-200 bg-red-50 p-3 space-y-2 text-xs text-red-800">
+                                                <p class="font-bold">
+                                                    Verificación obligatoria de preparación física (Propietario / Administrador):
+                                                </p>
+                                                <p>
+                                                    Este pedido inconsistente registra despachos o consumos de inventario previos. Indica si cocina llegó a preparar físicamente los productos para aplicar el tratamiento contable y de stock correcto:
+                                                </p>
+                                                <label class="flex items-start gap-2 rounded-lg border border-stone-200 bg-white p-2 text-stone-800">
+                                                    <input type="radio" name="physical_preparation" value="not_prepared" @checked(old('physical_preparation') === 'not_prepared') required>
+                                                    <span><strong>No preparado físicamente:</strong> cocina no elaboró los productos; revertir consumos y devolver los ingredientes al inventario.</span>
+                                                </label>
+                                                <label class="flex items-start gap-2 rounded-lg border border-stone-200 bg-white p-2 text-stone-800">
+                                                    <input type="radio" name="physical_preparation" value="prepared" @checked(old('physical_preparation') === 'prepared') required>
+                                                    <span><strong>Preparado físicamente en cocina:</strong> NO devolver ingredientes automáticamente al inventario; conservar la salida real de insumos como merma operativa sin venta.</span>
+                                                </label>
+                                                <label class="flex items-center gap-2 font-semibold text-red-800">
+                                                    <input type="checkbox" name="physical_preparation_confirmed" value="1" required>
+                                                    <span>Confirmo haber verificado físicamente en cocina el estado real de preparación de este pedido.</span>
+                                                </label>
+                                                @error('physical_preparation')<p class="text-xs font-semibold text-red-700" role="alert">{{ $message }}</p>@enderror
+                                                @error('physical_preparation_confirmed')<p class="text-xs font-semibold text-red-700" role="alert">{{ $message }}</p>@enderror
+                                            </div>
+                                        @endif
+                                        <label class="block text-xs">
+                                            <span class="label">Motivo de la cancelación <span class="text-red-600" aria-hidden="true">*</span></span>
+                                            <textarea class="input w-full" name="reason" rows="2" minlength="10" maxlength="500" placeholder="Ej. Cliente abandonó el pago QR; liberación para cierre de turno de caja" required>{{ old('reason') }}</textarea>
+                                        </label>
+                                        <label class="flex items-center gap-2 text-xs">
+                                            <input type="checkbox" name="confirmed" value="1" required>
+                                            <span>Confirmo verificar con Banco Económico y cancelar este pedido únicamente si continúa impago.</span>
+                                        </label>
+                                        @error('cancel_unpaid')<p class="text-xs font-semibold text-red-700" role="alert">{{ $message }}</p>@enderror
+                                        @error('reason')<p class="text-xs font-semibold text-red-700" role="alert">{{ $message }}</p>@enderror
+                                        @error('confirmed')<p class="text-xs font-semibold text-red-700" role="alert">{{ $message }}</p>@enderror
+                                        <button type="submit" class="oo-btn oo-btn-crimson">
+                                            <span>Verificar con banco y cancelar pedido impago</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            @elseif($cancellationEligibility['blocking_reason'])
+                                <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-950" role="status">
+                                    {{ $cancellationEligibility['blocking_reason'] }}
+                                </p>
+                            @endif
+                        @endif
+                    </div>
+                </section>
+            @endif
+
             {{-- 4. Barra de acciones de impresión, POS y transición de solicitud --}}
             @if($posOrder || ($order->status === 'pending_confirmation'))
                 <div class="oo-actions-bar">
@@ -827,7 +965,7 @@
                         @endcan
                     @endif
 
-                    @if($posOrder)
+                    @if($posOrder && ($order->status === 'paid' || $posIsPaid || ! app(\App\Services\OnlineOrderLifecycleGuard::class)->isUnpaidOnlineQrOrder($posOrder)))
                         <a class="oo-btn oo-btn-crimson" href="{{ route('orders.show', $posOrder->ulid) }}">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <rect x="2" y="3" width="20" height="14" rx="2"/>

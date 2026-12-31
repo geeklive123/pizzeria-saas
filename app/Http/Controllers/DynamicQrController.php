@@ -15,6 +15,7 @@ use App\Models\Payment;
 use App\Services\BankQrImageInspection;
 use App\Services\CurrentCashSessionService;
 use App\Services\DynamicQrNotifications;
+use App\Services\OnlineOrderLifecycleGuard;
 use App\Services\OrderPaymentService;
 use Brick\Math\BigDecimal;
 use DomainException;
@@ -95,9 +96,16 @@ class DynamicQrController extends Controller
         return $this->payload($action->check($this->intent($order, $intent)));
     }
 
-    public function cancel(string $order, string $intent, DynamicQrAction $action): JsonResponse
+    public function cancel(string $order, string $intent, DynamicQrAction $action, OnlineOrderLifecycleGuard $onlineGuard): JsonResponse
     {
-        return $this->payload($action->check($this->intent($order, $intent), true));
+        $targetIntent = $this->intent($order, $intent);
+        if ($onlineGuard->isOnlineQrOrder($targetIntent->order)) {
+            return response()->json([
+                'message' => 'Los pagos QR de pedidos online deben verificarse o cancelarse desde Pedidos Online para liberar sus reservas de forma segura.',
+            ], 422)->header('Cache-Control', 'no-store');
+        }
+
+        return $this->payload($action->check($targetIntent, true));
     }
 
     public function image(string $order, string $intent, BankQrImageInspection $images)

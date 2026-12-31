@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\KitchenDispatchStatus;
 use App\Enums\OrderStatus;
 use App\Enums\Permission;
 use App\Models\Order;
@@ -32,7 +33,10 @@ class ReprintPaidOrderKitchenAction
             throw new DomainException('Solo se pueden reimprimir comandas de pedidos pagados.');
         }
 
-        $dispatches = $order->kitchenDispatches()->oldest('sequence_number')->get();
+        $dispatches = $order->kitchenDispatches()
+            ->where('status', '!=', KitchenDispatchStatus::Cancelled->value)
+            ->oldest('sequence_number')
+            ->get();
 
         if ($dispatches->isEmpty()) {
             return collect([$this->printing->kitchenOrder($order, $user)]);

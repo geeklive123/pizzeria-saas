@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\CompanyAccessService;
 use App\Services\OnlineOrderActionContext;
 use App\Services\OnlineOrderCommercialGuard;
+use App\Services\OnlineOrderLifecycleGuard;
 use App\Services\OrderFinancialService;
 use App\Services\OrderTotalsService;
 use Brick\Math\BigDecimal;
@@ -43,8 +44,13 @@ class DispatchOrderToKitchenAction
             $this->access->ensure($user, $order->company, Permission::ManageOrders);
         }
 
-        return DB::transaction(function () use ($order, $user, $discountPercentage, $releaseTakeaway): ?KitchenDispatch {
+        return DB::transaction(function () use ($order, $user, $discountPercentage, $releaseTakeaway, $online): ?KitchenDispatch {
             $order = Order::query()->with(['company', 'branch'])->lockForUpdate()->findOrFail($order->getKey());
+            $onlineGuard = app(OnlineOrderLifecycleGuard::class);
+            $onlineGuard->assertKitchenDispatchAllowed($order, $online);
+            if ($online !== null) {
+                $online->assertConfirmedOrder($order, $user);
+            }
 
             if (! in_array($order->status, [OrderStatus::Open, OrderStatus::ReadyForPayment], true)) {
                 throw new DomainException('Solo un pedido activo puede enviarse a cocina.');
@@ -61,8 +67,9 @@ class DispatchOrderToKitchenAction
                 throw new DomainException('Existe una tanda pendiente de pago. Complétala antes de confirmar otra.');
             }
 
+            $isOnlineQr = $onlineGuard->isOnlineQrOrder($order);
             $requiresPayment = $order->type === OrderType::Takeaway || $order->charge_mode === TableChargeMode::PerBatch;
-            $releaseNow = ! $requiresPayment || ($releaseTakeaway && $order->type === OrderType::Takeaway);
+            $releaseNow = (! $isOnlineQr) && (! $requiresPayment || ($releaseTakeaway && $order->type === OrderType::Takeaway));
             if (! $requiresPayment && filled($discountPercentage) && BigDecimal::of($discountPercentage)->isGreaterThan(0)) {
                 throw new DomainException('En el modo cobrar al final, el descuento se define al solicitar la cuenta.');
             }

@@ -56,6 +56,7 @@ use App\Models\Payment;
 use App\Models\ProductVariant;
 use App\Models\Promotion;
 use App\Services\CurrentCashSessionService;
+use App\Services\OnlineOrderLifecycleGuard;
 use App\Services\OrderFinancialService;
 use App\Services\OrderHistoryService;
 use App\Services\OrderPaymentService;
@@ -74,8 +75,10 @@ class OrderController extends Controller
         Gate::authorize('viewAny', Order::class);
         $canFilterPaidOrders = $history->canFilter($request->user(), $this->company());
         $paidOrderRange = $history->range($request->user(), $this->company(), $request->validated());
-        $orders = Order::query()->forCompany($this->company())->forBranch($this->branch())
-            ->whereIn('status', [OrderStatus::Open, OrderStatus::ReadyForPayment])
+        $ordersQuery = Order::query()->forCompany($this->company())->forBranch($this->branch())
+            ->whereIn('status', [OrderStatus::Open, OrderStatus::ReadyForPayment]);
+        app(OnlineOrderLifecycleGuard::class)->excludeUnpaidOnlineQrOrders($ordersQuery);
+        $orders = $ordersQuery
             ->with(['restaurantTable', 'createdBy'])
             ->withExists(['payments as has_completed_payments' => fn ($query) => $query->where('status', PaymentStatus::Completed->value)])
             ->latest('opened_at')->get();
@@ -150,15 +153,20 @@ class OrderController extends Controller
         $orderHasPayments = $order->payments()->exists();
         $canApplyOrderDiscount = request()->user()->canForCompany(Permission::ApplyOrderDiscounts, $order->company_id);
         $orderHistory = $history->forOrder($order);
-        $canCancelOrder = in_array($order->status, [OrderStatus::Open, OrderStatus::ReadyForPayment], true)
+        $onlineGuard = app(OnlineOrderLifecycleGuard::class);
+        $isUnpaidOnlineQrOrder = $onlineGuard->isUnpaidOnlineQrOrder($order);
+        $linkedOnlineRequestId = $isUnpaidOnlineQrOrder ? $onlineGuard->onlineRequestIdForOrder($order) : null;
+        $canCancelOrder = ! $isUnpaidOnlineQrOrder
+            && in_array($order->status, [OrderStatus::Open, OrderStatus::ReadyForPayment], true)
             && ! $order->payments()->where('status', PaymentStatus::Completed->value)->exists();
-        $canCancelDispatchItems = in_array($order->status, [OrderStatus::Open, OrderStatus::ReadyForPayment], true)
+        $canCancelDispatchItems = ! $isUnpaidOnlineQrOrder
+            && in_array($order->status, [OrderStatus::Open, OrderStatus::ReadyForPayment], true)
             && Gate::allows('cancelItems', $order);
         $canRestoreCancellations = Gate::allows('restoreCancellation', $order);
         $canReverseSettledDispatches = $order->status === OrderStatus::Paid
             && Gate::allows('cancelPaid', $order);
 
-        return view('orders.show', compact('order', 'products', 'promotions', 'pizzaVariants', 'pizzaSizeKeys', 'modifierOptions', 'toppingOptions', 'lastDispatch', 'draftFinancial', 'pendingDispatch', 'pendingPaid', 'pendingBalance', 'pendingHasPayments', 'cashSession', 'paymentClass', 'idempotencyCash', 'idempotencyQr', 'idempotencyMixedCash', 'idempotencyMixedQr', 'orderPaid', 'orderBalance', 'orderHasPayments', 'canApplyOrderDiscount', 'orderHistory', 'canCancelOrder', 'canCancelDispatchItems', 'canRestoreCancellations', 'canReverseSettledDispatches'));
+        return view('orders.show', compact('order', 'products', 'promotions', 'pizzaVariants', 'pizzaSizeKeys', 'modifierOptions', 'toppingOptions', 'lastDispatch', 'draftFinancial', 'pendingDispatch', 'pendingPaid', 'pendingBalance', 'pendingHasPayments', 'cashSession', 'paymentClass', 'idempotencyCash', 'idempotencyQr', 'idempotencyMixedCash', 'idempotencyMixedQr', 'orderPaid', 'orderBalance', 'orderHasPayments', 'canApplyOrderDiscount', 'orderHistory', 'canCancelOrder', 'canCancelDispatchItems', 'canRestoreCancellations', 'canReverseSettledDispatches', 'isUnpaidOnlineQrOrder', 'linkedOnlineRequestId'));
     }
 
     public function updateCustomer(OrderCustomerRequest $request, string $order, UpdateOrderCustomerAction $action): RedirectResponse

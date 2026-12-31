@@ -16,6 +16,7 @@ use App\Models\Order;
 use App\Models\OrderCancellationAudit;
 use App\Models\OrderItem;
 use App\Models\User;
+use App\Services\OnlineOrderLifecycleGuard;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -123,6 +124,7 @@ class CancelPaidOrderAction
                 ])->save();
             }
             $order->kitchenDispatches()->update(['status' => KitchenDispatchStatus::Cancelled->value]);
+            app(OnlineOrderLifecycleGuard::class)->invalidateUnprintedOrderAttempts($order, 'Invalidada por anulación de venta pagada.');
             $audit->forceFill(['snapshot' => [
                 ...$audit->snapshot,
                 'payments' => $paymentReversals,

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\KitchenDispatchStatus;
+use App\Enums\OrderStatus;
 use App\Enums\OrderType;
 use App\Enums\PrintAttemptStatus;
 use App\Enums\PrinterPurpose;
@@ -17,7 +18,11 @@ class DeferredKitchenPrinting
 {
     public function request(KitchenDispatch $dispatch, User $user): void
     {
-        if ($dispatch->order->type !== OrderType::Takeaway) {
+        $dispatch->loadMissing('order');
+        if ($dispatch->order->type !== OrderType::Takeaway
+            || $dispatch->status === KitchenDispatchStatus::Cancelled
+            || $dispatch->order->status === OrderStatus::Cancelled
+            || app(OnlineOrderLifecycleGuard::class)->isUnpaidOnlineQrOrder($dispatch->order)) {
             return;
         }
         if (! PrinterSetting::query()->where('company_id', $dispatch->company_id)->where('branch_id', $dispatch->branch_id)
@@ -32,10 +37,19 @@ class DeferredKitchenPrinting
     {
         try {
             DB::transaction(function () use ($dispatchId): void {
-                $dispatch = KitchenDispatch::query()->lockForUpdate()->find($dispatchId);
-                if (! $dispatch || ! ($dispatch->status === KitchenDispatchStatus::Settled || ($dispatch->status === KitchenDispatchStatus::AwaitingPayment && $dispatch->released_at !== null)) || ! $dispatch->auto_kitchen_print_requested_at
-                    || $dispatch->auto_kitchen_print_enqueued_at || ! $dispatch->auto_kitchen_print_user_id
-                    || $dispatch->order->type !== OrderType::Takeaway) {
+                $dispatch = KitchenDispatch::query()->with('order')->lockForUpdate()->find($dispatchId);
+                if (! $dispatch || ! $dispatch->auto_kitchen_print_requested_at || $dispatch->auto_kitchen_print_enqueued_at) {
+                    return;
+                }
+                if ($dispatch->status === KitchenDispatchStatus::Cancelled || $dispatch->order?->status === OrderStatus::Cancelled) {
+                    $dispatch->forceFill(['auto_kitchen_print_requested_at' => null])->save();
+
+                    return;
+                }
+                if (! ($dispatch->status === KitchenDispatchStatus::Settled || ($dispatch->status === KitchenDispatchStatus::AwaitingPayment && $dispatch->released_at !== null))
+                    || ! $dispatch->auto_kitchen_print_user_id
+                    || $dispatch->order->type !== OrderType::Takeaway
+                    || app(OnlineOrderLifecycleGuard::class)->isUnpaidOnlineQrOrder($dispatch->order)) {
                     return;
                 }
                 $user = User::query()->findOrFail($dispatch->auto_kitchen_print_user_id);
